@@ -30,3 +30,7 @@
 
 - 更新检查读取本仓库 Releases，后续发布新 tag（如 `v0.4.3-lite`）会在设置「关于」与菜单提示更新（不会自动下载）。
 - 首次从 0.4.1/0.4.1-lite 升级后，运行中的旧应用仍加载旧 DLL，重启/注销后完成切换。
+
+---
+
+> 本文是 `v0.4.2-lite` 已发布 Release 的归档说明；发新版本时按 [UPGRADE.md](UPGRADE.md) §5 模板重写本文件，再用于 `gh release create --notes-file doc/RELEASE_NOTES.md`。

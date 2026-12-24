@@ -3,9 +3,9 @@
 ## 1. 当前状态
 
 - 版本：`0.4.2-lite`（三处 Cargo.toml 与 Cargo.lock 一致；安装包文件名含 `0.4.2-lite`）
-- 基线：上游 `v0.4.1`（`6b66f9d0`），当前分支 `lite/0.4.1`，目标仓库 `https://github.com/mylxnet/qingjian`
-- 日期：2026-12-24
-- 进度：0.4.2-lite 代码/测试/文档/打包/覆盖安装已完成；已提交并推送 `main`（`e831dd74`）、打 tag `v0.4.2-lite`、创建 GitHub Release（`https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，附件已上传且与本地 26743219 字节一致）；待用户重启应用验收 T12。
+- 基线：上游 `v0.4.1`（`6b66f9d0`），当前分支 `main`（原 `lite/0.4.1` 指向 `e831dd74`），目标仓库 `https://github.com/mylxnet/qingjian`（`main` 已开基础保护：禁强推/禁删除，允许直接推送）
+- 日期：2026-12-24（功能发布）；2026-12-25（文档重写）
+- 进度：0.4.2-lite 代码/测试/文档/打包/覆盖安装已完成；已提交并推送 `main`（功能提交 `e831dd74`，发布记录 `1295292a`）、打 tag `v0.4.2-lite`、创建 GitHub Release（`https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，附件已上传且与本地 26743219 字节一致）；2026-12-25 已重写根 `README.md`、新增 `doc/UPGRADE.md` 并全量校对 `doc/`（文档提交状态以 `git log` 为准）；待用户重启应用验收 T12。
 - 本机安装位置：`D:\Program Files\Qingjian`（已覆盖安装 0.4.2-lite，Server 运行中）
 - 安装包：`target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（25.50 MB）
 
@@ -19,7 +19,9 @@
 - 候选旁英文译文（`glossary-en.qj` / `glossary-zh.qj`）、英文候选/补全/音标（`english.qj` / `english-ipa.qj`）、输入时英文提示；学习语言只可选「英语」或「不显示译文」；
 - emoji / 颜文字 / 符号；
 - `v` 模式表达式读系统剪贴板（`shortcut/clipboard.rs`，与已删剪贴板历史无关）；
-- 界面只保留简体中文：设置/托盘/菜单/提示均为中文，保留英文提示/候选/音标与英文译文。
+- 界面只保留简体中文：设置/托盘/菜单/提示均为中文，保留英文提示/候选/音标与英文译文；
+- 设置侧栏 10 页：输入、候选、语言、外观、快捷键、短语、词库、生词本、高级、关于（无统计页、无界面语言页）；
+- 文档体系：根 `README.md`（个人精简版主页）、`doc/UPGRADE.md`（后续升级手册）、`DEPLOY.md`、`PROJECT_STATE.md`、`TEST.md`、`CHANGELOG.md`、`RELEASE_NOTES.md`、`DESIGN.md`、`PROJECT.md`；上游 `docs/` 保留参考。
 
 ### 2.2 0.4.2-lite 新增清理
 
@@ -129,7 +131,9 @@
 
 | 决策 | 内容 |
 | --- | --- |
-| 裁剪基线 | 从 `v0.4.1`（6b66f9d0）切 `lite/0.4.1`，不基于 main |
+| 裁剪基线 | 从 `v0.4.1`（6b66f9d0）裁剪；历史保留在 `main`（含上游 v0.4.1 之前历史 + 精简提交） |
+| 上游同步策略 | 默认按需 cherry-pick/定点取改动（见 `doc/UPGRADE.md`），避免整分支合并复活已删模块；大版本再评估重新裁剪 |
+| 分支与发布 | `main` 直接推送 + 基础保护；发版打 `vX.Y.Z-lite` tag + GitHub Release（ASCII 安装包附件），文档与发布流程统一走 `doc/UPGRADE.md` |
 | 整句/选择模型边界 | 删除云联想、神经重排、知意；保留 `engine/choice`、`engine/wake.rs` 与 `qingjian-lm` 代码（缺模型走 `NoLanguageModel`） |
 | 面板翻译 | `PanelFrame.translate` 保留但固定 `None`，删除云端翻译实现 |
 | 更新检查（0.4.2-lite） | 读 `mylxnet/qingjian` GitHub Releases，默认开启；`-lite` 为正常发布版本（仅 `dev` 前缀跳过更新） |
@@ -138,7 +142,7 @@
 | 统计（0.4.2-lite） | 不展示统计页、不采集 `UsageStats`/`usage-hourly.tsv`；保留学习排序数据与 `input-log.jsonl` |
 | 非 Windows 平台 | 整目录删除，仓库为纯 Windows 分支（保留 `apps/cli`、`apps/settings`、`apps/windows`） |
 | 随包数据来源 | 仓库 `data/generated` 为 gitignore，从本机备份安装目录复制所需 6 个 `.qj` 用于构建 |
-| 文档位置 | 仓库新建 `doc/`，不改上游 `README.md` 与 `docs/` |
+| 文档位置 | 精简版文档放 `doc/`；`README.md` 已于 2026-12-25 重写为个人精简版主页；上游 `docs/` 保留参考但不逐篇同步 |
 | 发布去向 | 推送到自维护仓库 `mylxnet/qingjian`（`main` + tag `vX.Y.Z-lite` + GitHub Release ASCII 安装包附件） |
 
 ## 5. 已知限制
@@ -146,7 +150,7 @@
 1. 旧 `qingjian_tsf-0.4.1-lite.dll`（协议 12）仍被已运行应用加载，安装器已登记重启后删除；重启/注销前 Server 日志会出现一条协议版本不同告警，不影响新启动应用。
 2. TSF 3 个布局相关测试因本机键盘布局失败（`layout.rs` 未改动），见 `doc/TEST.md`。
 3. 尚未做设置窗口截图/手工走查与用户实机打字验收（T12 待用户执行）。
-4. 真实 GitHub Release 更新提示需仓库首个 Release 发布后观察；发布后可在设置「关于」页确认显示 `0.4.2-lite`、无更新提示。
+4. 首个 GitHub Release `v0.4.2-lite` 已发布；当前安装版本与 Release 相同，不会提示更新；后续发布更高版本 tag（如 `v0.4.3-lite`）才会在设置「关于」/菜单提示。
 5. 少量编译告警未清理，`clippy` 未跑。
 6. `D:\Program Files\Qingjian\licenses` 为空目录（旧 ONNX Runtime 许可已删除）。
 7. 备份目录 `E:\app\输入法\backup\Qingjian-0.4.1-installed`（347.61 MB）保留用于回滚，确认稳定后再决定是否删除。
@@ -155,13 +159,16 @@
 
 - [ ] 用户重启应用/注销或重启 Windows 使 0.4.2-lite DLL 生效，确认旧 `qingjian_tsf-0.4.1-lite.dll` 被删除、协议告警消失。
 - [ ] 用户实机打字验收 T12：中文界面、无统计页、五笔/拼音混输、置顶、英文提示/译文、自动造词正常。
-- [x] 通过 WSL 提交（不提交 `target/`、`data/generated/`、二进制）并推送 `main`（`e831dd74`）。
+- [x] 通过 WSL 提交（不提交 `target/`、`data/generated/`、二进制）并推送 `main`（`e831dd74`，文档发布记录 `1295292a`）。
 - [x] 打 tag `v0.4.2-lite`、`gh release create` 上传 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26743219 字节）并写中文说明。
 - [x] 发布后核对 Releases API：`v0.4.2-lite` 非 draft/非 prerelease，附件名 ASCII 且大小与本地一致，解析字段与 `qingjian-update` 一致（当前版本相同不提示更新）。
-- [ ] 收尾删除 `E:\app\输入法\backup\` 下临时检查/测试日志（保留打包脚本/配置与回滚备份）。
+- [x] `main` 开启基础保护（禁止强制推送与删除，允许直接推送）。
+- [x] 重写 README、新增 `doc/UPGRADE.md` 并全量更新 `doc/` 现有文档（2026-12-25）。
+- [ ] 确认后提交本轮文档重写并推送 `main`（不改动 tag `v0.4.2-lite` 与已发布 Release 附件）。
+- [ ] 收尾删除 `E:\app\输入法\backup\` 下临时检查/测试日志（保留打包脚本/配置与回滚备份；`workspace-test-042.log` 作为测试证据保留）。
 - [ ] 可选：清理编译告警、跑 `cargo clippy`。
 
-## 7. 构建、测试、发布命令
+## 7. 构建、测试、发布命令（完整升级流程见 `doc/UPGRADE.md`）
 
 ```powershell
 # 环境（Windows 原生，Rust MSVC，国内源）

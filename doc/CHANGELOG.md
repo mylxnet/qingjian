@@ -25,6 +25,7 @@
 - 更新配置默认 `[update] check = true`；`-lite` 不再视为本地开发版（仅 `dev` 前缀不检查更新）；用户现有配置已改为 `check = true`。
 - 随包资源删除 `assets/levels/levels-en.tsv`、`levels-ja.tsv` 与 README，安装包不再打包 `assets/levels`；升级时清理旧目录。
 - 文件组织：统计用的数字格式化工具从 `stats/numbers.rs` 精简为 `numbers.rs`，生词本语言名并入 `vocabulary`。
+- 文档（2026-12-25）：重写根 `README.md` 为 0.4.2-lite 个人精简版主页（署名 `by Mr lin`）；新增 `doc/UPGRADE.md` 统一升级手册（自己发版升级 checklist + 可选同步上游 + 回滚/排查 + Release 模板）；全量校对 `doc/DESIGN.md`、`PROJECT.md`、`PROJECT_STATE.md`、`TEST.md`、`DEPLOY.md`、`RELEASE_NOTES.md`；上游 `docs/` 保留参考。纯文档改动不升版本号，安装包与已发布 Release 附件不变。
 
 ### 修复
 

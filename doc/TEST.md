@@ -1,6 +1,6 @@
 # 测试记录（0.4.2-lite）
 
-- 测试日期：2026-12-24
+- 测试日期：2026-12-24（代码与安装包）；2026-12-25 仅重写 README 与 `doc/` 文档，不改代码、版本与安装包，下方测试结果继续适用。
 - 环境：Windows 本机（PowerShell 7），Rust 1.100.0 MSVC（国内 rsproxy 源，`CARGO_NET_GIT_FETCH_WITH_CLI=false`），Inno Setup 7.1.1（`C:\Program Files\Inno Setup 7\ISCC.exe`）
 - 代码基线与分支：上游 `v0.4.1`（`6b66f9d0`）→ `lite/0.4.1`（0.4.1-lite）→ 当前 0.4.2-lite；目标仓库 `https://github.com/mylxnet/qingjian`
 - 保留的证据：`E:\app\输入法\backup\`（`baseline-typing.txt`、`lite-typing.txt`、`config-before-w9.toml`、`Qingjian-0.4.1-installed\`、`workspace-test-042.log`）
@@ -110,4 +110,10 @@
 2. TSF 的 3 个键盘布局测试失败属未改动文件的既有环境差异，不影响构建与输入。
 3. `cargo check` 仍有少量未使用告警，`clippy` 未跑。
 4. 首个 GitHub Release `v0.4.2-lite` 已发布，当前版本相同不提示更新；后续发新 tag 后才可观察更新提示。`gh` 与 `git` 在 WSL `lxsyzd` 中执行，Windows 侧无 `git`。
-5. 上游 `README.md`、`docs/` 未改动，精简版说明集中在 `doc/`。
+5. 根 `README.md` 已重写为 0.4.2-lite 个人精简版主页；上游 `docs/` 保留作参考但未逐篇同步，精简版以 `README.md` 与 `doc/` 为准。
+
+## 7. 文档重写校对（2026-12-25）
+
+- 重写根 `README.md`；新增 `doc/UPGRADE.md`；更新 `doc/DESIGN.md`、`PROJECT.md`、`PROJECT_STATE.md`、`TEST.md`、`CHANGELOG.md`、`DEPLOY.md`、`RELEASE_NOTES.md`。
+- 本轮不改代码、协议、版本号、安装包与已发布 Release；版本仍为 `0.4.2-lite`，安装包仍为 26,743,219 字节。
+- 校对项：版本号一致（README/doc/三处 Cargo.toml）、文档相对链接存在、命令/路径与当前仓库一致、过期状态（待提交/无 Release/check=false 等历史表述已标注为历史或更新）、`git status` 仅包含文档改动。

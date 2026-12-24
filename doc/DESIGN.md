@@ -2,7 +2,7 @@
 
 > 基于上游 qingjian-team/qingjian `v0.4.1`（提交 6b66f9d0，2026-12-09）裁剪的个人自用 Windows 版，当前版本号 `0.4.2-lite`。
 > `0.4.2-lite` 在 `0.4.1-lite` 基础上继续精简：界面只留简体中文（保留英文提示/译文）、删除越南语第三输入模式与日/英词汇等级表、删除统计功能与统计采集，更新检查改读自己的 GitHub 仓库 `mylxnet/qingjian` 的 Releases，并推送发布到该仓库。
-> 本文件为精简版专属文档；上游 `README.md`、`docs/` 保持不动。
+> 本文件记录裁剪方案与决策；`README.md` 已重写为 `0.4.2-lite` 个人精简版主页，后续升级流程见 [UPGRADE.md](UPGRADE.md)。上游原始 `docs/` 保留作参考，不再代表精简版功能。
 
 ## 1. 开发目的
 
@@ -109,8 +109,9 @@
    - `assembly`：保留词库/词典/译文/英文/emoji/学习装配；删除旧知意 ngram 清理逻辑（若仅服务神经模型）。
 5. **`apps/windows/tsf`**：随协议字段删除同步调整（无对应字段则不改）。
 6. **`apps/settings`（新版设置程序）**：
-   - 删除页面/模块：云服务页（`view/pages/cloud.rs`）、实验功能中的模型下载（`experimental.rs` 对应部分）、剪贴板页（`settings/clipboard.rs` 等）、统计里的云端部分（`stats/cloud.rs`）、`jobs/cloud_test.rs`、`jobs/model_index/`、`jobs/download` 的模型部分、`support` 表中相关登记、相应快捷键行（预测/划词/翻译面板）；
-   - 保留：词库导入/禁用、译文、主题、统计、自定义短语等；词库下载（`qingjian-download` 与「更多词库」/下载入口）已裁决删除；
+   - 删除页面/模块：云服务页（`view/pages/cloud.rs`）、实验功能中的模型下载（`experimental.rs` 对应部分）、剪贴板页（`settings/clipboard.rs` 等）、`jobs/cloud_test.rs`、`jobs/model_index/`、`jobs/download` 的模型部分、`support` 表中相关登记、相应快捷键行（预测/划词/翻译面板）；
+   - 保留：词库导入/禁用、译文、主题、自定义短语等；词库下载（`qingjian-download` 与「更多词库」/下载入口）已裁决删除；
+   - 0.4.2-lite 追加：统计页整页删除（`view/pages/stats`、`stats/*`、侧栏与搜索入口、样例截图），界面语言页只固定简体中文；最终侧栏 10 页见 §12；
    - `Cargo.toml` 移除 `qingjian-predict`、`qingjian-clipboard`。
 7. **删除非 Windows 平台**：删除 `apps/macos`、`apps/linux`、`apps/android`、`apps/ios`、`crates/qingjian-mobile` 及 `tools/` 中依赖已删 crate 或仅服务其它平台的工具（如依赖 `qingjian-neural` 的 `tools/dict-convert`），同步清理 workspace `members`；`apps/cli` 保留并剥离 `qingjian-predict` / `qingjian-neural` 相关子命令（保留查询、逐键计时、回放，用于本次诊断与验证）。
 8. **文档/测试与钩子**：同步修正受影响的 workspace 测试与 `deny.toml`（若删除的 crate 出现在禁止依赖清单中）。
@@ -120,14 +121,14 @@
 - **`build.ps1`**：
   - 去掉 `models-fetch.py`、`dicts-fetch.py` 联网取数与已删数据的检查（仅校验保留的随包数据存在）；去掉 `settings-runtime` 暂存与 `fetch-onnxruntime.ps1`；
   - 构建列表改为 `-p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings`，去掉 32 位 DLL、`qingjian-clipboard-app`、`qingjian-windows-settings`；
-  - 版本读取 `apps\windows\server\Cargo.toml` → `0.4.1-lite`；`-dev` 拼接逻辑不触发；`AppVersionNumeric=0.4.1`；产物 `target\installer\qingjian-0.4.1-lite-windows-x86_64-setup.exe`（ASCII）。
+  - 版本读取 `apps\windows\server\Cargo.toml` → `0.4.2-lite`；`-dev` 拼接逻辑不触发；`AppVersionNumeric=0.4.2`；产物 `target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（ASCII，26,743,219 字节）。
 - **`qingjian.iss`**：
   - `[Files]` 移除：32 位 DLL、`qingjian-settings-legacy.exe`、`settings-runtime\*`、`onnxruntime.dll`、`zhangju-full.qjm`、`dicts\general.qj`、`dicts\idioms.qj`、`vietnamese*.qj`、`codes\*.qj`；保留其余数据与 `qingjian-clipboard.exe` 移除；
   - `[Icons]` 移除「青简旧版设置」；`[Run]`、`[UninstallRun]` 移除 32 位注册/反注册与旧版设置相关项；
   - `[InstallDelete]` 增加清理旧版遗留文件（`zhangju-full.qjm`、`data\generated\dicts`、`vietnamese*.qj`、`codes\*.qj`、`qingjian-settings-legacy.exe`、旧 WinUI 运行时文件、`onnxruntime.dll`、旧版 `qingjian_tsf-*-x86.dll`、`qingjian-clipboard.exe` 等），确保覆盖安装后安装目录真实变小；
   - `[InstallDelete]` 同时清掉升级前已下载到安装目录的结果；用户目录 `downloads\dicts\domain-*.qj` 在部署步骤中直接删除。
-- **版本号一致**：`apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处均为 `0.4.1-lite`；设置程序「关于」页读取 `CARGO_PKG_VERSION` 显示；安装包文件名与版本信息为 0.4.1 数字版 + lite 标签。
-- **更新检查**：代码保留，但配置模板 `[update] check` 默认改为 `false`（`0.4.1-lite` 在 semver 中低于官方 `0.4.1`，开着会误报官方新版）。
+- **版本号一致**：`apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处均为 `0.4.2-lite`；设置程序「关于」页读取 `CARGO_PKG_VERSION` 显示；安装包文件名与版本信息为 0.4.2 数字版 + lite 标签。
+- **更新检查**：0.4.2-lite 起读本仓库 GitHub Releases（`https://api.github.com/repos/mylxnet/qingjian/releases?per_page=20`），配置模板 `[update] check` 默认 `true`；`-lite` 正常参与版本比较（仅 `dev` 前缀不检查更新），发版流程见 [UPGRADE.md](UPGRADE.md)。
 
 ## 6. 功能保留对照（验收口径）
 
@@ -143,19 +144,19 @@
 
 ## 7. 界面变化
 
-- 新版设置程序：删除云服务页、剪贴板页、实验功能里的本地模型下载、统计里的云端部分、对应快捷键录制项；「关于」页版本号显示 `0.4.1-lite`。
+- 新版设置程序：删除云服务页、剪贴板页、实验功能里的本地模型下载、对应快捷键录制项；0.4.2-lite 进一步删除「统计」页、侧栏/搜索统计入口与「界面语言」入口；侧栏保留 10 页（输入、候选、语言、外观、快捷键、短语、词库、生词本、高级、关于）；「关于」页版本号显示 `0.4.2-lite`。
 - 开始菜单与卸载项：不再有「青简旧版设置」。
-- 候选窗、状态条、快捷键面板等主输入界面不变。
+- 候选窗、状态条、快捷键面板等主输入界面不变（中英模式，无越南语/第三输入法状态）。
 
 ## 8. 构建、部署与回滚
 
 1. **备份**：`D:\Program Files\Qingjian` 整目录备份到 `E:\app\输入法\backup\Qingjian-0.4.1-installed\`；`%APPDATA%\Qingjian\config.toml` 备份到同目录；卸载注册信息保留（覆盖安装）。
 2. **安装 Inno Setup**（用于打包；本机已安装 Inno Setup 7.1.1，`ISCC.exe` 位于 `C:\Program Files\Inno Setup 7\ISCC.exe`）。
-3. **代码分支**：`lite/0.4.1` 从 `v0.4.1` 标签切出（已裁决）；逐阶段提交中文提交信息，不 push。
-4. **构建**：Windows 原生 `pwsh -File apps\windows\installer\build.ps1`（改造后），产物在 `target\installer\`。
-5. **安装**：运行精简安装包覆盖安装到 `D:\Program Files\Qingjian`；按完成页提示注销或重启，用户亲自验证打字效果。
-6. **回滚**：停 Server 后用备份目录覆盖原安装目录并重启；或重新运行官方 0.4.1 安装包。
-7. **清理**：构建中间产物保留在 `target\`（开发阶段），`doc/` 文档随代码提交；打包脚本与配置保留。
+3. **代码分支与发布**：0.4.1-lite 原在 `lite/0.4.1` 开发；0.4.2-lite 起整理为 `main` 并推送到自维护仓库 `https://github.com/mylxnet/qingjian`（已开基础保护，允许直接推送），发版打 `vX.Y.Z-lite` tag 并创建 GitHub Release。
+4. **构建**：Windows 原生 `pwsh -File apps\windows\installer\build.ps1`，产物在 `target\installer\`；完整步骤见 [UPGRADE.md](UPGRADE.md)。
+5. **安装**：运行精简安装包覆盖安装到 `D:\Program Files\Qingjian`；按完成页提示注销或重启，用户亲自验证打字效果；静默安装后用 `explorer.exe` 拉起 Server 或重启电脑。
+6. **回滚**：停 Server 后用备份目录覆盖原安装目录并重启；或重新运行旧版安装包。
+7. **清理**：构建中间产物保留在 `target\`（开发阶段），`doc/` 文档随代码提交；打包脚本与配置保留；临时日志与认证脚本用完即删。
 
 ## 9. 测试与文档计划
 
@@ -163,7 +164,7 @@
   - 代码层：`cargo test` 对保留 crate（core、platform、learning、dictionary、translate 等）跑通；Windows 相关 crate `cargo check`/`clippy`；
   - 行为层：CLI 逐键计时对比、真实打字冒烟（全拼/五笔/混输/译文/英文/emoji/自定义短语/自动造词/右键置顶）；
   - 体验层：用户亲自安装验收，记录启动耗时、工作集、安装目录体积对比。
-- **文档**（新建于仓库 `doc/`，上游 `README.md`/`docs/` 不动）：本 `DESIGN.md`、`PROJECT.md`（Step 4 详细技术方案）、`PROJECT_STATE.md`、`CHANGELOG.md`、`TEST.md`。
+- **文档**：根 `README.md` 为 0.4.2-lite 个人精简版主页；`doc/` 下维护 `UPGRADE.md`（升级手册）、`DEPLOY.md`、`PROJECT_STATE.md`、`TEST.md`、`CHANGELOG.md`、`RELEASE_NOTES.md`、本 `DESIGN.md` 与 `PROJECT.md`（历史技术方案）；上游 `docs/` 保留参考但不逐篇同步。
 
 ## 10. 已确认决策（2026-12-24 用户裁决）
 
@@ -173,8 +174,9 @@
 | 2 | 非 Windows 平台壳与工具 | 删除非 Windows 平台代码，做成纯 Windows 分支 |
 | 3 | 更新检查 | 0.4.1-lite：代码保留、默认 `check=false`；0.4.2-lite 改为读 `mylxnet/qingjian` 的 GitHub Releases，默认 `check=true` |
 | 4 | 词库下载（`qingjian-download` 与设置入口） | 删除 |
-| 5 | 文档位置 | 仓库新建 `doc/` 放精简版文档（DESIGN / PROJECT / PROJECT_STATE / CHANGELOG / TEST / DEPLOY），不改上游 `README.md` 与 `docs/` |
+| 5 | 文档位置 | 精简版文档放 `doc/`；2026-12-25 起根 `README.md` 重写为个人精简版主页，新增 `doc/UPGRADE.md`；上游 `docs/` 保留参考不删 |
 | 6 | 0.4.2-lite 追加（2026-12-24） | 界面只留简体中文并删界面语言页（保留英文提示/英文候选/音标/候选旁英文译文/emoji）；删越南语输入模式与日/英 levels；删统计页并停止 UsageStats 采集（保留学习与 input-log）；更新改读 `https://github.com/mylxnet/qingjian` Releases；升 `0.4.2-lite`，推 `main` 并发布 Release |
+| 7 | 文档体系重写（2026-12-25） | 重写根 `README.md` 为个人精简版主页；新增 `doc/UPGRADE.md` 统一升级手册（自维护发版 + 可选同步上游）；全量校对 `doc/` 现有文档；上游 `docs/` 保留不删；纯文档改动不升版本号 |
 
 ## 11. 开发计划与变更记录
 
@@ -194,3 +196,12 @@
 | 0.4.1-lite（设计稿） | 2026-12-24 | 初版设计方案：裁剪范围、诊断方案、打包与回滚、决策点 |
 | 0.4.1-lite（实施完成） | 2026-12-24 | 按方案完成代码裁剪与清理、打包脚本改造、安装包构建、覆盖安装与实测；补齐 TEST/CHANGELOG/PROJECT_STATE/DEPLOY 文档 |
 | 0.4.2-lite | 2026-12-24 | 界面只留简体中文、删越南语模式与 levels、删统计功能与采集、更新改读 GitHub Releases、推送 main 并发布 Release |
+| 0.4.2-lite（文档） | 2026-12-25 | 重写 README、新增 UPGRADE.md、全量更新 doc/ 文档，方便后续自己发版与按需同步上游 |
+
+## 12. 当前功能与文档体系（0.4.2-lite）
+
+- **输入**：五笔 86 + 全拼混输/分开输入、基础词库、自定义短语；学习/置顶/降权/删除、自动造词与五笔组词；中英模式（无越南语/第三输入法）。
+- **辅助**：英文提示/补全/音标、候选旁英文译文/中文释义（学习语言可选英语或关闭）、emoji/颜文字/符号、`v` 模式表达式读系统剪贴板。
+- **界面与更新**：简体中文单语言（`zh-Hans`），设置 10 页，无统计页/界面语言页；更新检查读 `mylxnet/qingjian` Releases，默认开启，只提示不自动下载。
+- **数据与打包**：随包 6 个 `.qj`（`dict`、`glossary-en`、`glossary-zh`、`english`、`english-ipa`、`schemes/wubi86`）+ emoji + sample；安装包 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26,743,219 字节）；安装目录约 91 MB（含待重启删除旧 DLL，重启后约 87.8 MB / 15 文件）。
+- **文档**：`README.md`（主页）、`doc/UPGRADE.md`（升级手册，后续发版先看它）、`doc/DEPLOY.md`、`doc/PROJECT_STATE.md`、`doc/TEST.md`、`doc/CHANGELOG.md`、`doc/RELEASE_NOTES.md`、`doc/DESIGN.md`、`doc/PROJECT.md`。

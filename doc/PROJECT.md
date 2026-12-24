@@ -1,11 +1,12 @@
 # 青简 0.4.2-lite 个人精简版 详细技术方案
 
 > 依据 [DESIGN.md](DESIGN.md)（已确认需求与决策）编写。基线：上游 `v0.4.1`（6b66f9d0）。
-> 本文原为 0.4.1-lite 的 Step 4 技术方案；0.4.2-lite 在同一分支上追加：界面只留简体中文（保留英文提示/译文）；删除越南语第三输入模式、日/英词汇等级表与统计功能及采集；更新检查改读 `mylxnet/qingjian` 的 GitHub Releases（默认开启）；版本升 `0.4.2-lite`，推送 `main` 并发布 GitHub Release。
+> 本文原为 0.4.1-lite 的 Step 4 技术方案（保留作历史基线）；0.4.2-lite 在其上追加：界面只留简体中文（保留英文提示/译文）；删除越南语第三输入模式、日/英词汇等级表与统计功能及采集；更新检查改读 `mylxnet/qingjian` 的 GitHub Releases（默认开启）；版本升 `0.4.2-lite`，推送 `main` 并发布 GitHub Release。
+> 后续升级、打包与发布请以 [UPGRADE.md](UPGRADE.md) 和 [DEPLOY.md](DEPLOY.md) 为准；当前功能最终口径见 [DESIGN.md §12](DESIGN.md#12-当前功能与文档体系042-lite)。
 
 ## 1. 范围与已确认决策
 
-- 分支：从 `v0.4.1` 标签切出 `lite/0.4.1`，所有改动提交到该分支，不 push。
+- 分支：0.4.1-lite 从 `v0.4.1` 标签切出 `lite/0.4.1` 开发；0.4.2-lite 起整理为 `main`，提交并推送到自维护仓库 `https://github.com/mylxnet/qingjian`（已发布 `v0.4.2-lite`，后续发版流程见 [UPGRADE.md](UPGRADE.md)）。
 - 删除代码：`qingjian-predict`、`qingjian-voice`、`qingjian-neural`、`qingjian-clipboard`、`qingjian-clipboard-sync`、`qingjian-download`、`apps/clipboard`、`apps/windows/settings`、非 Windows 平台（`apps/macos`、`apps/linux`、`apps/android`）、32 位 TSF DLL；`tools/dict-convert`（依赖 `qingjian-neural`）。
 - 保留代码：`qingjian-core` 输入主链路（混输、排序、学习、译文、英文、emoji、右键菜单、自动造词）、`qingjian-lm`（不随包模型）、`qingjian-update`（0.4.2-lite 起读 `mylxnet/qingjian` 的 GitHub Releases、默认开启检查）、`qingjian-settings`、`apps/windows/server`、`apps/windows/tsf`、`apps/cli`（剥离被删功能后保留，作诊断验证工具）。
 - 数据：不打包 `zhangju-full.qjm`、`dicts/general.qj`、`dicts/idioms.qj`、`vietnamese*.qj`、`codes/*.qj`、`assets/stroke` 许可、`assets/levels/*`（0.4.2-lite 统计删除后也去掉）；保留 `dict.qj`、`glossary-en.qj`、`glossary-zh.qj`、`english.qj`、`english-ipa.qj`、`schemes/wubi86.qj`、`assets/emoji/*`、`assets/sample/dict.tsv`。
@@ -58,7 +59,7 @@ qingjian/
 | `Cargo.toml` | 移除 `qingjian-predict` 依赖 |
 | `src/config/mod.rs` | 移除 `use qingjian_predict::PredictConfig`、`pub predict: PredictConfig`、`pub model: LocalModelConfig`、`pub clipboard: ClipboardConfig` 及对应 `pub use`/`mod` 声明（`clipboard/`、`model/` 目录删除；`PredictConfig` 直接删除不迁移） |
 | `src/config/shortcut.rs`（及模板生成处） | 删除 `predict`、`translate_selection`、`translate_panel` 字段与模板注释/默认值；保留 `translation`、`translation_second`（候选译词数字键） |
-| `src/config/mod.rs` 的配置模板 | 删除 `[predict]`、`[model]`、`[clipboard]` 段；`[update] check = false`（默认关闭）；`[dictionaries]` 默认 `domains` 调整（去掉 general/idioms） |
+| `src/config/mod.rs` 的配置模板 | 删除 `[predict]`、`[model]`、`[clipboard]` 段；`[dictionaries]` 默认 `domains` 调整（去掉 general/idioms）；`[update] check` 在 0.4.1-lite 默认 `false`，**0.4.2-lite 改为 `true` 且更新源改读本仓库 GitHub Releases**；0.4.2-lite 另删除 `ui_language` 与 `double_shift_input` 模板键 |
 | `src/protocol/server.rs` | `InputSettings` 删除 `predict` 字段及默认/测试；如其它协议类型含云/剪贴板/语音字段一并删；`PROTOCOL_VERSION` +1 |
 | 配置兼容 | `Config` 为 `#[serde(default)]` 默认忽略未知字段：旧配置残留段不报错；模板测试同步修改 |
 
@@ -180,16 +181,16 @@ qingjian/
 
 ### 10.1 版本号
 
-- `apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处 `version = "0.4.1-lite"`；
-- 同步 `Cargo.lock`（`cargo build` 自动更新或 `cargo update -p <pkg> --precise`）后再用 `--locked`；
-- `apps/settings` 的「关于」页 `version_label()` 读取 `CARGO_PKG_VERSION` → 显示 `0.4.1-lite`；
-- 安装包名 `qingjian-0.4.1-lite-windows-x86_64-setup.exe`，Inno `AppVersion=0.4.1-lite`、`VersionInfoVersion=0.4.1`（`build.ps1` 现有 `-replace '-.*$'` 逻辑得到 0.4.1）；
-- TSF DLL 在安装包中命名为 `qingjian_tsf-0.4.1-lite.dll`（由 `AppVersion` 派生）。
+- `apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处 `version = "0.4.2-lite"`；
+- 同步 `Cargo.lock`（先不带 `--locked` 跑 `cargo check --workspace --tests` 或 `cargo build` 自动更新）后再用 `--locked`；
+- `apps/settings` 的「关于」页 `version_label()` 读取 `CARGO_PKG_VERSION` → 显示 `0.4.2-lite`；
+- 安装包名 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`，Inno `AppVersion=0.4.2-lite`、`VersionInfoVersion=0.4.2`（`build.ps1` 现有 `-replace '-.*$'` 逻辑得到 0.4.2）；
+- TSF DLL 在安装包中命名为 `qingjian_tsf-0.4.2-lite.dll`（由 `AppVersion` 派生）。
 
 ### 10.2 `build.ps1` 改造
 
 - 删除：`models-fetch.py`、`dicts-fetch.py` 调用；`settings-runtime` 暂存；`fetch-onnxruntime.ps1`；32 位构建；
-- 保留但改为校验文件：`data\generated\dict.qj`、`glossary-en.qj`、`glossary-zh.qj`、`english.qj`、`english-ipa.qj`、`schemes\wubi86.qj`、`assets\emoji\*.tsv`、`assets\levels\*.tsv`、`assets\sample\dict.tsv`（数据裁剪后磁盘上已存在，不联网；`reigns.tsv`/`chars\*.tsv` 在 0.4.1 实装中不存在且 Server 不加载，已从清单去掉；`data\generated` 本机已从 `backup\Qingjian-0.4.1-installed` 复制所需文件）；
+- 保留但改为校验文件：`data\generated\dict.qj`、`glossary-en.qj`、`glossary-zh.qj`、`english.qj`、`english-ipa.qj`、`schemes\wubi86.qj`、`assets\emoji\*.tsv`、`assets\sample\dict.tsv`（数据裁剪后磁盘上已存在，不联网；`reigns.tsv`/`chars\*.tsv` 在 0.4.1 实装中不存在且 Server 不加载，已从清单去掉；0.4.2-lite 又移除了 `assets\levels\*.tsv` 校验并加入安装清理；`data\generated` 本机已从 `backup\Qingjian-0.4.1-installed` 复制所需文件）；
 - 构建：`cargo build --release --locked -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings`；
 - 产物检查列表：`release\qingjian_tsf.dll`、`release\qingjian-server.exe`、`release\qingjian-settings.exe`；
 - `QINGJIAN_BUILD` 仍记录 git 短哈希 + 日期（便于对照）；`-Sign` 选项保留（本机安装不签名，`QINGJIAN_UIACCESS=0`）。
@@ -204,9 +205,9 @@ qingjian/
 - `[InstallDelete]` 新增（覆盖安装时清理旧版遗留，确保目录真正变小；实际实现）：
   - `{app}\qingjian-clipboard.exe`、`{app}\qingjian-settings-legacy.exe`、`{app}\onnxruntime.dll`、`{app}\licenses\onnxruntime*`、`{app}\qingjian_tsf-*-x86.dll`；
   - 旧 WinUI 设置运行时根目录文件 31 项（逐一列明，清单来源 `settings-runtime.txt` 的根目录 DLL/PRI：`coremessagingxp.dll`…`wuceffectsi.dll`）；
-  - `{app}\data\generated\zhangju-full.qjm`、`{app}\data\generated\dicts`（整目录）、`{app}\data\generated\vietnamese.qj`、`{app}\data\generated\vietnamese-chinese.qj`、`{app}\data\generated\codes`（整目录）、`{app}\assets\stroke`（整目录），以及旧版其他语种释义表/TSV；
+  - `{app}\data\generated\zhangju-full.qjm`、`{app}\data\generated\dicts`（整目录）、`{app}\data\generated\vietnamese.qj`、`{app}\data\generated\vietnamese-chinese.qj`、`{app}\data\generated\codes`（整目录）、`{app}\assets\stroke`（整目录）、`{app}\assets\levels`（0.4.2-lite 新增），以及旧版其他语种释义表/TSV；
   - 旧运行时各语言资源目录（约 90 个 `af-za` 之类子目录）由 `[Code]` 的 `DeleteLegacyRuntimeDirs` 在 `ssPostInstall` 删除 `{app}` 下除 `data`/`assets`/`licenses` 以外的目录；
-  - 实际覆盖安装后 `D:\Program Files\Qingjian` 从 347.61MB / 235 文件（旧版）降至 92.74MB / 18 文件（含一个被占用、已登记重启删除的旧 `qingjian_tsf-0.4.1.dll` 3.99MB；重启后约 88.75MB / 17 文件）；
+  - 实际覆盖安装后 `D:\Program Files\Qingjian`：旧版 347.61MB / 235 文件 → 0.4.1-lite 92.74MB / 18 文件 → 0.4.2-lite 91.06MB / 16 文件（含被占用、已登记重启删除的旧 `qingjian_tsf-0.4.1-lite.dll` 3.27MB；重启后约 87.79MB / 15 文件）；
 - `[UninstallDelete]` 与 `[Code]`（`DeleteStaleDlls` 等）保留；`TsfDll` 宏跟随 `AppVersion` 自动处理旧版本 `qingjian_tsf-0.4.1.dll` 清理。
 
 ### 10.4 打包命令
@@ -216,13 +217,13 @@ pwsh -File apps\windows\installer\build.ps1            # 编译 + 打安装包
 pwsh -File apps\windows\installer\build.ps1 -SkipBuild # 仅重打安装包
 ```
 
-产物：`target\installer\qingjian-0.4.1-lite-windows-x86_64-setup.exe`。
+产物：`target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（25.50 MB / 26,743,219 字节）。
 
 ## 11. 部署与回滚
 
 - 备份：`D:\Program Files\Qingjian` → `E:\app\输入法\backup\Qingjian-0.4.1-installed\`；`%APPDATA%\Qingjian\config.toml` → 同备份目录；
 - 删除：`%LOCALAPPDATA%\Qingjian\downloads\dicts\domain-it-computing.qj`、`domain-places.qj`；
-- 配置修正：用户现有 `config.toml` 的 `[dictionaries] domains` 去掉 `general`/`idioms`，`[update] check` 改 `false`（旧段可保留不影响读取，也可顺手清理）；
+- 配置修正：用户现有 `config.toml` 的 `[dictionaries] domains` 去掉 `general`/`idioms`；`[update] check` 在 0.4.2-lite 起设为 `true`（读本仓库 GitHub Releases；旧段如 `double_shift_input`/`ui_language` 可保留，程序忽略未知字段）；
 - 安装：运行精简安装包（覆盖到 `D:\Program Files\Qingjian`）；按完成页提示注销/重启或重启相关应用；
 - 验收：用户亲自打字确认；我提供日志耗时/工作集/目录体积的前后对比；
 - 回滚：停 Server 后以备份覆盖原安装目录并重启；或重新运行官方 0.4.1 安装包。
@@ -269,16 +270,19 @@ pwsh -File apps\windows\installer\build.ps1 -SkipBuild # 仅重打安装包
 | --- | --- |
 | 删除 core 云/语音/神经接口波及面大，编译错误多 | 按 crate 自底向上（platform → core → server/tsf → settings/cli），每步 `cargo check`；先删调用再删模块 |
 | 无三元模型导致整句输入质量下降 | 用户已确认不保留；混输仍可用；在验收时告知实际效果，必要时可恢复模型数据 |
-| `0.4.1-lite` 版本号与 Cargo.lock/`--locked` 冲突 | 更改版本后先 `cargo build`（不加 `--locked`）生成 lock，再恢复 `--locked` |
+| `0.4.2-lite` 等版本号与 Cargo.lock/`--locked` 冲突 | 更改版本后先 `cargo check`/`cargo build`（不加 `--locked`）生成 lock，再恢复 `--locked` |
 | Inno Setup 未安装导致无法打包 | W8 前安装；`QINGJIAN_ISCC` 可指定任意位置 |
 | 覆盖安装旧文件残留使目录未变小 | `[InstallDelete]` 显式清理（§10.3）并在测试 T11 验证 |
-| 用户配置带 `[predict]` 等旧段、`[update] check=true` | serde 忽略未知段；部署时修改用户配置 `update.check=false`、`domains` 去两项；更新检查代码兼容 `-lite` |
+| 用户配置带 `[predict]` 等旧段 | serde 忽略未知段；`domains` 去两项；0.4.2-lite 起 `[update] check=true` 读本仓库 GitHub Releases；`-lite` 正常参与版本比较（仅 `dev` 前缀不检查更新） |
 | 误删保留功能（译文/英文/emoji/置顶） | 删除前核对导入链；T5–T8 专项验收 |
 
 ## 15. 文档同步
 
+- `README.md`：个人精简版主页（功能、下载、使用、构建、结构、文档导航）；
+- `doc/UPGRADE.md`：后续升级手册（自己发版升级 checklist + 可选同步上游 + 回滚/排查 + Release 模板）；
 - `doc/CHANGELOG.md`：`0.4.2-lite` 与 `0.4.1-lite` 条目（新增/优化/修复/调整）；
 - `doc/PROJECT_STATE.md`：当前版本、已完成、踩坑（现象/根因/修复/教训）、构建命令、已知限制；
 - `doc/TEST.md`：测试用例与实际输出；
-- `doc/DEPLOY.md`：构建、打包、安装、回滚步骤（含 Inno Setup 安装）；
-- `doc/DESIGN.md`：如有决策变更同步更新。
+- `doc/DEPLOY.md`：构建、打包、安装、回滚、GitHub 发布步骤（含 Inno Setup 安装）；
+- `doc/RELEASE_NOTES.md`：当前版本 Release 说明（发新版时重写）；
+- `doc/DESIGN.md` / 本文件：如有决策、裁剪范围、打包/版本变更同步更新；上游 `docs/` 保留参考不逐篇同步。

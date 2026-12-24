@@ -1,5 +1,7 @@
 # 部署手册（0.4.2-lite Windows 精简版）
 
+> 本文提供环境、打包、安装与 GitHub 发布的具体命令；后续每次升级的完整顺序与检查项统一按 [UPGRADE.md](UPGRADE.md) 执行。个人精简版主页见根 [README.md](../README.md)。
+
 ## 1. 部署目标
 
 - 目标机器：Windows 10/11 x64（仅打包 64 位）。
