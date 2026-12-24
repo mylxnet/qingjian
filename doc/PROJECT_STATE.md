@@ -5,7 +5,7 @@
 - 版本：`0.4.2-lite`（三处 Cargo.toml 与 Cargo.lock 一致；安装包文件名含 `0.4.2-lite`）
 - 基线：上游 `v0.4.1`（`6b66f9d0`），当前分支 `lite/0.4.1`，目标仓库 `https://github.com/mylxnet/qingjian`
 - 日期：2026-12-24
-- 进度：0.4.2-lite 代码/测试/文档/打包/覆盖安装已完成；**待用户确认后提交并推送 `main`、打 tag `v0.4.2-lite` 并创建 GitHub Release**。
+- 进度：0.4.2-lite 代码/测试/文档/打包/覆盖安装已完成；已提交并推送 `main`（`e831dd74`）、打 tag `v0.4.2-lite`、创建 GitHub Release（`https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，附件已上传且与本地 26743219 字节一致）；待用户重启应用验收 T12。
 - 本机安装位置：`D:\Program Files\Qingjian`（已覆盖安装 0.4.2-lite，Server 运行中）
 - 安装包：`target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（25.50 MB）
 
@@ -118,6 +118,13 @@
 - 修复：删除依赖已删功能的断言与用例（如英文 usage 测试、`composing.rs` 的 usage 文件断言、server modes 的越南语用例），保留学习与输入主链路测试；最终 1718 passed（对比 0.4.1-lite 1746 passed）。
 - 教训：移除模块后优先按编译错误逐个核对测试，确认删的是旧功能断言而不是误删主链路覆盖。
 
+### 3.12 推送 GitHub 的 token 权限
+
+- 现象：`git push` 先用原细粒度 token 报 `403 Resource not accessible by personal access token`（缺 Contents 写权限）；换经典 PAT 后能写仓库，但仍被拒 `refusing to allow a Personal Access Token to create or update workflow '.github/workflows/audit.yml' without 'workflow' scope`。
+- 根因：新仓库为空，首次推送 main 会写入历史中的 `.github/workflows`，经典 PAT 需同时具备 `repo` 与 `workflow`；旧 `gh` 2.4 的 `gh auth git-credential` 也不可用，推送时需 `GIT_ASKPASS` 读取 `hosts.yml` 的 token（临时脚本用完即删）。
+- 修复：用户在 GitHub 给经典 PAT 勾选 `workflow` 后重推成功（main `e831dd74` + tag `v0.4.2-lite`）；`gh release create` 上传附件成功。
+- 教训：自建仓库首次推送前确认 PAT 同时有 `repo` 与 `workflow`；token 值不要写进脚本或命令历史。
+
 ## 4. 架构决策
 
 | 决策 | 内容 |
@@ -148,9 +155,9 @@
 
 - [ ] 用户重启应用/注销或重启 Windows 使 0.4.2-lite DLL 生效，确认旧 `qingjian_tsf-0.4.1-lite.dll` 被删除、协议告警消失。
 - [ ] 用户实机打字验收 T12：中文界面、无统计页、五笔/拼音混输、置顶、英文提示/译文、自动造词正常。
-- [ ] 用户确认后通过 WSL 提交（不提交 `target/`、`data/generated/`、二进制）并推送 `main`。
-- [ ] 打 tag `v0.4.2-lite`、`gh release create` 上传 `qingjian-0.4.2-lite-windows-x86_64-setup.exe` 并写中文说明。
-- [ ] 发布后确认设置「关于」页更新检查请求 GitHub API 成功（无更新/版本一致）。
+- [x] 通过 WSL 提交（不提交 `target/`、`data/generated/`、二进制）并推送 `main`（`e831dd74`）。
+- [x] 打 tag `v0.4.2-lite`、`gh release create` 上传 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26743219 字节）并写中文说明。
+- [x] 发布后核对 Releases API：`v0.4.2-lite` 非 draft/非 prerelease，附件名 ASCII 且大小与本地一致，解析字段与 `qingjian-update` 一致（当前版本相同不提示更新）。
 - [ ] 收尾删除 `E:\app\输入法\backup\` 下临时检查/测试日志（保留打包脚本/配置与回滚备份）。
 - [ ] 可选：清理编译告警、跑 `cargo clippy`。
 

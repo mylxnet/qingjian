@@ -55,7 +55,7 @@
 | 保留英文提示/译文 | `qingjian-core` 候选语言列表仅保留 `en` 与 `off`；`glossary-en`/`glossary-zh`/`english`/`english-ipa` 仍随包并正常加载；英文相关测试通过 | 通过 |
 | 删除越南语输入模式 | 删除 `crates/qingjian-core/src/vietnamese/`、`apps/windows/server/src/dispatch/key/vietnamese.rs`、`crates/qingjian-platform/src/config/third_input_method.rs` 等；`PROTOCOL_VERSION` 12 → 13；移除 `vi` 依赖；server 启动日志已无越南语词表加载 | 通过 |
 | 删除统计功能与采集 | 删除设置统计页/侧栏/搜索/图表/样例、`stats` 模块；删除 core `engine/statistics`（Usage/UsageMeter/Typing）与 learning `usage_stats`；生词本去掉连续天数；`%APPDATA%\Qingjian\learning\usage-hourly.tsv` 不存在；启动后 Server 日志不再有 usage 采集相关记录 | 通过 |
-| 更新检查改读 GitHub Releases | `qingjian-update` 15 项测试通过（含 GitHub Releases JSON → Index 映射、版本选择、`0.4.1-lite < 0.4.2-lite`、`0.4.1-lite` 非 dev）；`RELEASES_URL = https://api.github.com/repos/mylxnet/qingjian/releases?per_page=20`；用户配置 `[update] check = true` | 通过（发布后真实 Release 提示待观察） |
+| 更新检查改读 GitHub Releases | `qingjian-update` 15 项测试通过（含 GitHub Releases JSON → Index 映射、版本选择、`0.4.1-lite < 0.4.2-lite`、`0.4.1-lite` 非 dev）；`RELEASES_URL = https://api.github.com/repos/mylxnet/qingjian/releases?per_page=20`；用户配置 `[update] check = true`；真实 Release 已发布并核对 API 字段，见 §3.1 | 通过 |
 | 随包数据清理 | `assets/levels/` 已从仓库与安装包移除；`build.ps1`/`qingjian.iss` 校验清单与 `[InstallDelete]` 同步 | 通过 |
 
 ## 3. 构建、安装与运行实测（0.4.2-lite）
@@ -74,6 +74,15 @@
   - 无 `vietnamese*` 加载；
   - 出现一条 `DLL 与 Server 的协议版本不同 ... dll=12 server=13`，属旧 0.4.1-lite DLL 仍在运行进程中的正常提示，重启/注销后加载 0.4.2-lite DLL 消失。
 - 配置：`%APPDATA%\Qingjian\config.toml` 已设 `[update] check = true`；旧 `double_shift_input` 等未知键被 serde 忽略。
+
+### 3.1 GitHub 仓库与 Release 核对
+
+- 仓库：`https://github.com/mylxnet/qingjian`，`main` 分支提交 `e831dd74`（“精简版 0.4.2-lite：仅中文界面、移除统计与越南语模式、更新改读 GitHub Releases”）。
+- 标签：`v0.4.2-lite`（annotated tag `e1605b27`，指向 `e831dd74`），已推送远程。
+- Release：`https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，标题「青简 0.4.2-lite（个人精简版）」，`draft=false`、`prerelease=false`；说明来自 `doc/RELEASE_NOTES.md`。
+- 附件：`qingjian-0.4.2-lite-windows-x86_64-setup.exe`（ASCII 名），GitHub API 返回 `size=26743219`，与本地 `target\installer\` 产物字节数一致；下载地址 `https://github.com/mylxnet/qingjian/releases/download/v0.4.2-lite/qingjian-0.4.2-lite-windows-x86_64-setup.exe`。
+- 更新源核对：Releases API 返回字段 `tag_name=v0.4.2-lite`、`prerelease=false`、`draft=false`、`published_at`、`body`、`assets[].name` 与 `qingjian-update` 解析结构一致；当前版本与 Release 相同，不会提示更新；后续发布更高版本 tag 会触发提示。
+- 推送权限记录：原细粒度 token 缺 Contents 写权限（403）；换成用户提供的经典 PAT 后仍因历史含 `.github/workflows/audit.yml` 缺 `workflow` 权限被拒；用户补勾 `workflow` 后推送成功。
 
 ## 4. 0.4.1-lite 历史性能数据（保留对照）
 
@@ -100,5 +109,5 @@
 1. 旧 `qingjian_tsf-0.4.1-lite.dll`（协议 12）仍被运行中的应用加载，需重启相关应用/注销/重启 Windows 后彻底删除；期间与 0.4.2-lite Server（协议 13）会各打一条协议版本不同日志，重启后消失。
 2. TSF 的 3 个键盘布局测试失败属未改动文件的既有环境差异，不影响构建与输入。
 3. `cargo check` 仍有少量未使用告警，`clippy` 未跑。
-4. 真实 GitHub Releases 更新提示需等仓库首个 Release 发布后验证；`gh` 与 `git` 在 WSL `lxsyzd` 中执行，Windows 侧无 `git`。
+4. 首个 GitHub Release `v0.4.2-lite` 已发布，当前版本相同不提示更新；后续发新 tag 后才可观察更新提示。`gh` 与 `git` 在 WSL `lxsyzd` 中执行，Windows 侧无 `git`。
 5. 上游 `README.md`、`docs/` 未改动，精简版说明集中在 `doc/`。

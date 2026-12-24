@@ -154,6 +154,8 @@ gh release create v0.4.2-lite \
   --notes-file doc/RELEASE_NOTES.md
 ```
 
+> 本机已执行（2026-12-24）：`main` 提交 `e831dd74`，tag `v0.4.2-lite`，Release `https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，附件 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26743219 字节，与本地一致）。经典 PAT 需同时具备 `repo` 与 `workflow` 权限（历史含 `.github/workflows`）。后续版本递增版本号后重复本节，替换 tag/附件名即可。
+
 发布后核对：
 
 - `gh release view v0.4.2-lite` 显示 tag 与 ASCII 附件；
