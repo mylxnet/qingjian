@@ -5,7 +5,7 @@
 - 版本：`0.4.2-lite`（三处 Cargo.toml 与 Cargo.lock 一致；安装包文件名含 `0.4.2-lite`）
 - 基线：上游 `v0.4.1`（`6b66f9d0`），当前分支 `main`（原 `lite/0.4.1` 指向 `e831dd74`），目标仓库 `https://github.com/mylxnet/qingjian`（`main` 已开基础保护：禁强推/禁删除，允许直接推送）
 - 日期：2026-12-24（功能发布）；2026-12-25（文档重写）
-- 进度：0.4.2-lite 代码/测试/文档/打包/覆盖安装已完成；已提交并推送 `main`（功能提交 `e831dd74`，发布记录 `1295292a`）、打 tag `v0.4.2-lite`、创建 GitHub Release（`https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，附件已上传且与本地 26743219 字节一致）；2026-12-25 已重写根 `README.md`、新增 `doc/UPGRADE.md` 并全量校对 `doc/`（文档提交状态以 `git log` 为准）；待用户重启应用验收 T12。
+- 进度：0.4.2-lite 代码/测试/文档/打包/覆盖安装已完成；已提交并推送 `main`（功能提交 `e831dd74`，发布记录 `1295292a`，文档重写 `c5540170`）、打 tag `v0.4.2-lite`、创建 GitHub Release（`https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，附件已上传且与本地 26743219 字节一致）；2026-12-25 已重写根 `README.md`、新增 `doc/UPGRADE.md` 并全量校对 `doc/`；待用户重启应用验收 T12。
 - 本机安装位置：`D:\Program Files\Qingjian`（已覆盖安装 0.4.2-lite，Server 运行中）
 - 安装包：`target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（25.50 MB）
 
@@ -164,7 +164,7 @@
 - [x] 发布后核对 Releases API：`v0.4.2-lite` 非 draft/非 prerelease，附件名 ASCII 且大小与本地一致，解析字段与 `qingjian-update` 一致（当前版本相同不提示更新）。
 - [x] `main` 开启基础保护（禁止强制推送与删除，允许直接推送）。
 - [x] 重写 README、新增 `doc/UPGRADE.md` 并全量更新 `doc/` 现有文档（2026-12-25）。
-- [ ] 确认后提交本轮文档重写并推送 `main`（不改动 tag `v0.4.2-lite` 与已发布 Release 附件）。
+- [x] 提交并推送本轮文档重写 `c5540170`（未改动 tag `v0.4.2-lite` 与已发布 Release 附件）。
 - [ ] 收尾删除 `E:\app\输入法\backup\` 下临时检查/测试日志（保留打包脚本/配置与回滚备份；`workspace-test-042.log` 作为测试证据保留）。
 - [ ] 可选：清理编译告警、跑 `cargo clippy`。
 
