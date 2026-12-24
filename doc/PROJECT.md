@@ -1,7 +1,8 @@
-# 青简 0.4.2-lite 个人精简版 详细技术方案
+# 青简 0.4.3-lite 个人精简版 详细技术方案
 
 > 依据 [DESIGN.md](DESIGN.md)（已确认需求与决策）编写。基线：上游 `v0.4.1`（6b66f9d0）。
 > 本文原为 0.4.1-lite 的 Step 4 技术方案（保留作历史基线）；0.4.2-lite 在其上追加：界面只留简体中文（保留英文提示/译文）；删除越南语第三输入模式、日/英词汇等级表与统计功能及采集；更新检查改读 `mylxnet/qingjian` 的 GitHub Releases（默认开启）；版本升 `0.4.2-lite`，推送 `main` 并发布 GitHub Release。
+> 0.4.3-lite 追加：修复候选右键菜单点菜单外不关闭（`ui/candidates/menu.rs` 鼠标捕获与关闭），版本升 `0.4.3-lite`；历史 0.4.2 记录保留在下文对应章节。
 > 后续升级、打包与发布请以 [UPGRADE.md](UPGRADE.md) 和 [DEPLOY.md](DEPLOY.md) 为准；当前功能最终口径见 [DESIGN.md §12](DESIGN.md#12-当前功能与文档体系042-lite)。
 
 ## 1. 范围与已确认决策
@@ -10,7 +11,7 @@
 - 删除代码：`qingjian-predict`、`qingjian-voice`、`qingjian-neural`、`qingjian-clipboard`、`qingjian-clipboard-sync`、`qingjian-download`、`apps/clipboard`、`apps/windows/settings`、非 Windows 平台（`apps/macos`、`apps/linux`、`apps/android`）、32 位 TSF DLL；`tools/dict-convert`（依赖 `qingjian-neural`）。
 - 保留代码：`qingjian-core` 输入主链路（混输、排序、学习、译文、英文、emoji、右键菜单、自动造词）、`qingjian-lm`（不随包模型）、`qingjian-update`（0.4.2-lite 起读 `mylxnet/qingjian` 的 GitHub Releases、默认开启检查）、`qingjian-settings`、`apps/windows/server`、`apps/windows/tsf`、`apps/cli`（剥离被删功能后保留，作诊断验证工具）。
 - 数据：不打包 `zhangju-full.qjm`、`dicts/general.qj`、`dicts/idioms.qj`、`vietnamese*.qj`、`codes/*.qj`、`assets/stroke` 许可、`assets/levels/*`（0.4.2-lite 统计删除后也去掉）；保留 `dict.qj`、`glossary-en.qj`、`glossary-zh.qj`、`english.qj`、`english-ipa.qj`、`schemes/wubi86.qj`、`assets/emoji/*`、`assets/sample/dict.tsv`。
-- 安装：精简安装包覆盖安装到 `D:\Program Files\Qingjian`（沿用原 AppId 与卸载记录），当前版本 `0.4.2-lite`。
+- 安装：精简安装包覆盖安装到 `D:\Program Files\Qingjian`（沿用原 AppId 与卸载记录），当前版本 `0.4.3-lite`。
 - 文档：放仓库新建 `doc/`（本文件、`DESIGN.md`、`PROJECT_STATE.md`、`CHANGELOG.md`、`TEST.md`、`DEPLOY.md`）；上游 `README.md`、`docs/` 不改。
 
 ## 2. 目录结构（精简后）
@@ -181,11 +182,11 @@ qingjian/
 
 ### 10.1 版本号
 
-- `apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处 `version = "0.4.2-lite"`；
+- `apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处 `version = "0.4.3-lite"`；
 - 同步 `Cargo.lock`（先不带 `--locked` 跑 `cargo check --workspace --tests` 或 `cargo build` 自动更新）后再用 `--locked`；
-- `apps/settings` 的「关于」页 `version_label()` 读取 `CARGO_PKG_VERSION` → 显示 `0.4.2-lite`；
-- 安装包名 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`，Inno `AppVersion=0.4.2-lite`、`VersionInfoVersion=0.4.2`（`build.ps1` 现有 `-replace '-.*$'` 逻辑得到 0.4.2）；
-- TSF DLL 在安装包中命名为 `qingjian_tsf-0.4.2-lite.dll`（由 `AppVersion` 派生）。
+- `apps/settings` 的「关于」页 `version_label()` 读取 `CARGO_PKG_VERSION` → 显示 `0.4.3-lite`；
+- 安装包名 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`，Inno `AppVersion=0.4.3-lite`、`VersionInfoVersion=0.4.3`（`build.ps1` 现有 `-replace '-.*$'` 逻辑得到 0.4.3）；
+- TSF DLL 在安装包中命名为 `qingjian_tsf-0.4.3-lite.dll`（由 `AppVersion` 派生）。
 
 ### 10.2 `build.ps1` 改造
 
@@ -207,7 +208,7 @@ qingjian/
   - 旧 WinUI 设置运行时根目录文件 31 项（逐一列明，清单来源 `settings-runtime.txt` 的根目录 DLL/PRI：`coremessagingxp.dll`…`wuceffectsi.dll`）；
   - `{app}\data\generated\zhangju-full.qjm`、`{app}\data\generated\dicts`（整目录）、`{app}\data\generated\vietnamese.qj`、`{app}\data\generated\vietnamese-chinese.qj`、`{app}\data\generated\codes`（整目录）、`{app}\assets\stroke`（整目录）、`{app}\assets\levels`（0.4.2-lite 新增），以及旧版其他语种释义表/TSV；
   - 旧运行时各语言资源目录（约 90 个 `af-za` 之类子目录）由 `[Code]` 的 `DeleteLegacyRuntimeDirs` 在 `ssPostInstall` 删除 `{app}` 下除 `data`/`assets`/`licenses` 以外的目录；
-  - 实际覆盖安装后 `D:\Program Files\Qingjian`：旧版 347.61MB / 235 文件 → 0.4.1-lite 92.74MB / 18 文件 → 0.4.2-lite 91.06MB / 16 文件（含被占用、已登记重启删除的旧 `qingjian_tsf-0.4.1-lite.dll` 3.27MB；重启后约 87.79MB / 15 文件）；
+  - 实际覆盖安装后 `D:\Program Files\Qingjian`：旧版 347.61MB / 235 文件 → 0.4.1-lite 92.74MB / 18 文件 → 0.4.2-lite 91.06MB / 16 文件 → 0.4.3-lite 91.05MB / 16 文件（含被占用、已登记重启删除的旧 `qingjian_tsf-0.4.2-lite.dll` 3.24MB；重启后约 87.81MB / 15 文件）；
 - `[UninstallDelete]` 与 `[Code]`（`DeleteStaleDlls` 等）保留；`TsfDll` 宏跟随 `AppVersion` 自动处理旧版本 `qingjian_tsf-0.4.1.dll` 清理。
 
 ### 10.4 打包命令
@@ -217,7 +218,7 @@ pwsh -File apps\windows\installer\build.ps1            # 编译 + 打安装包
 pwsh -File apps\windows\installer\build.ps1 -SkipBuild # 仅重打安装包
 ```
 
-产物：`target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（25.50 MB / 26,743,219 字节）。
+产物：`target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe`（25.40 MB / 26,635,452 字节；历史 0.4.2-lite 为 25.50 MB / 26,743,219 字节）。
 
 ## 11. 部署与回滚
 
@@ -261,6 +262,7 @@ pwsh -File apps\windows\installer\build.ps1 -SkipBuild # 仅重打安装包
 | W9 | 安装覆盖、清理用户数据、实测对比 | 测试记录 `doc/TEST.md`、用户验收 |
 | W10 | 文档收尾与提交 | 全套文档更新 + 中文提交 |
 | W11 | 0.4.2-lite 追加：界面只留简体中文、删除越南语模式与 levels、删除统计页与 UsageStats 采集、更新改读 GitHub Releases、版本升 0.4.2-lite、推 `main` 并发布 Release | 测试通过、安装包与 GitHub Release 就绪 |
+| W12 | 0.4.3-lite 修复：候选右键菜单点外部自动关闭；升版本、测试、打包、覆盖安装与文档同步 | 测试通过（1718 passed，3 TSF 布局环境失败）、安装包与覆盖安装完成，待确认后发布 |
 
 > 关键节点确认：删除目录（W2）、改代码（W3–W7）、覆盖安装（W9）、提交（W10）前均向用户确认。
 
@@ -280,7 +282,7 @@ pwsh -File apps\windows\installer\build.ps1 -SkipBuild # 仅重打安装包
 
 - `README.md`：个人精简版主页（功能、下载、使用、构建、结构、文档导航）；
 - `doc/UPGRADE.md`：后续升级手册（自己发版升级 checklist + 可选同步上游 + 回滚/排查 + Release 模板）；
-- `doc/CHANGELOG.md`：`0.4.2-lite` 与 `0.4.1-lite` 条目（新增/优化/修复/调整）；
+- `doc/CHANGELOG.md`：`0.4.3-lite`、`0.4.2-lite` 与 `0.4.1-lite` 条目（新增/优化/修复/调整）；
 - `doc/PROJECT_STATE.md`：当前版本、已完成、踩坑（现象/根因/修复/教训）、构建命令、已知限制；
 - `doc/TEST.md`：测试用例与实际输出；
 - `doc/DEPLOY.md`：构建、打包、安装、回滚、GitHub 发布步骤（含 Inno Setup 安装）；

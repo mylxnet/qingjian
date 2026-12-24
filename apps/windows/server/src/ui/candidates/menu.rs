@@ -1,16 +1,19 @@
 //! 候选右键菜单的窗口：候选窗上面一块不抢焦点的分层窗口，菜单由青简渲染器画成位图贴上去（与 macOS 同一份画法）。
 //! 左上角贴着鼠标，下面 / 右边放不下就往上 / 往左翻；鼠标移动换悬停项重画，点中一项就关窗、经点击回调交回 Router。
+//! 打开时捕获鼠标：在菜单外任意位置点一下（或失去捕获）就关窗，不必等敲键或候选窗收起。
 //! 敲键、候选窗重画或收起时关掉。窗口与状态都在 UI 线程上（只有一个菜单）。
 
 use std::cell::RefCell;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
-use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetCursorPos, HTCLIENT, HTTRANSPARENT, IDC_ARROW, LoadCursorW,
-    MA_NOACTIVATE, SW_HIDE, SW_SHOWNA, ShowWindow, WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-    WM_NCHITTEST, WM_RBUTTONDOWN, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_POPUP,
+    MA_NOACTIVATE, SW_HIDE, SW_SHOWNA, ShowWindow, WM_CANCELMODE, WM_CAPTURECHANGED,
+    WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCHITTEST, WM_RBUTTONDOWN, WNDCLASSEXW,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, Result, w};
 
@@ -141,6 +144,8 @@ pub(super) fn open(menu: CandidateMenu, dark: bool, dpi: u32, theme: Option<Them
         && present()
     {
         let _ = unsafe { ShowWindow(hwnd, SW_SHOWNA) };
+        // 捕获鼠标，菜单外点一下也能收到按键消息并据此关闭（不抢焦点，不能靠 WM_KILLFOCUS）
+        let _ = unsafe { SetCapture(hwnd) };
     }
 }
 
@@ -154,6 +159,9 @@ pub(super) fn close() {
         Some(state.hwnd)
     });
     if let Some(hwnd) = hwnd {
+        if unsafe { GetCapture() } == hwnd {
+            let _ = unsafe { ReleaseCapture() };
+        }
         let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
     }
 }
@@ -275,9 +283,10 @@ fn hover(hwnd: HWND, item: Option<usize>) {
     }
 }
 
-/// 点中一项：先关菜单，再把它的编号连同那一格交回 Router。
+/// 点中一项：先关菜单，再把它的编号连同那一格交回 Router；点在菜单外则只关菜单。
 fn pick() {
     let Some(item) = item_under_cursor() else {
+        close();
         return;
     };
     let picked = MENU.with(|cell| {
@@ -328,6 +337,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         WM_LBUTTONDOWN | WM_RBUTTONDOWN => {
             pick();
+            LRESULT(0)
+        }
+        // 失去捕获（切换窗口、弹出系统菜单等）或被系统取消时也收起
+        WM_CAPTURECHANGED | WM_CANCELMODE => {
+            close();
             LRESULT(0)
         }
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },

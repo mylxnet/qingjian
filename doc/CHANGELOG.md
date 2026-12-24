@@ -1,5 +1,21 @@
 # 变更记录（Changelog）
 
+## 0.4.3-lite（2026-12-25）
+
+### 修复
+
+- 修复候选右键菜单打开后难以关闭的问题：`apps/windows/server/src/ui/candidates/menu.rs` 打开菜单时 `SetCapture` 捕获鼠标，`WM_LBUTTONDOWN`/`WM_RBUTTONDOWN` 时若光标不在菜单项上则关闭菜单；关闭时释放捕获，并处理 `WM_CAPTURECHANGED`/`WM_CANCELMODE`（切换窗口或弹出系统菜单时也会收起）。菜单外点击只关闭菜单、不穿透到下层窗口（常规右键菜单行为）。
+- 记录并修复本机配置问题（不改代码逻辑）：`renderer = "system"`（GDI 退路）无命中区域导致候选右键/左键/滚轮失效，改回 `renderer = "qingjian"`；`key_hint = "auto"` 在青简渲染器下停顿约 700ms 弹出五笔字根虚拟键盘，按需改为 `key_hint = "off"`。
+
+### 调整
+
+- 版本号：三处 app Cargo.toml 与 `Cargo.lock` 统一升为 `0.4.3-lite`；安装包 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`（25.40 MB / 26,635,452 字节）；协议版本仍为 13，保留功能与 0.4.2-lite 一致。
+- 文档同步：`README.md`、`doc/UPGRADE.md`、`doc/DEPLOY.md`、`doc/PROJECT_STATE.md`、`doc/PROJECT.md`、`doc/DESIGN.md`、`doc/TEST.md`、`doc/RELEASE_NOTES.md` 更新到 `0.4.3-lite`，并补充 `renderer`/`key_hint` 配置与菜单收起说明。
+
+### 新增 / 优化
+
+- 无功能新增；优化候选右键菜单关闭体验（点菜单外即收起）。
+
 ## 0.4.2-lite（2026-12-24）
 
 在 `0.4.1-lite` 基础上继续精简：界面只留简体中文、去掉越南语输入模式与日/英词汇等级表、移除统计功能与统计采集，更新检查改为读取自己的 GitHub Releases，并推送到 `https://github.com/mylxnet/qingjian` 发布。
@@ -25,7 +41,7 @@
 - 更新配置默认 `[update] check = true`；`-lite` 不再视为本地开发版（仅 `dev` 前缀不检查更新）；用户现有配置已改为 `check = true`。
 - 随包资源删除 `assets/levels/levels-en.tsv`、`levels-ja.tsv` 与 README，安装包不再打包 `assets/levels`；升级时清理旧目录。
 - 文件组织：统计用的数字格式化工具从 `stats/numbers.rs` 精简为 `numbers.rs`，生词本语言名并入 `vocabulary`。
-- 文档（2026-12-25）：重写根 `README.md` 为 0.4.2-lite 个人精简版主页（署名 `by Mr lin`）；新增 `doc/UPGRADE.md` 统一升级手册（自己发版升级 checklist + 可选同步上游 + 回滚/排查 + Release 模板）；全量校对 `doc/DESIGN.md`、`PROJECT.md`、`PROJECT_STATE.md`、`TEST.md`、`DEPLOY.md`、`RELEASE_NOTES.md`；上游 `docs/` 保留参考。纯文档改动不升版本号，安装包与已发布 Release 附件不变。
+- 文档（2026-12-25）：重写根 `README.md` 为 0.4.2-lite 个人精简版主页（署名 `by Mr lin`）；新增 `doc/UPGRADE.md` 统一升级手册（自己发版升级 checklist + 可选同步上游 + 回滚/排查 + Release 模板）；全量校对 `doc/DESIGN.md`、`PROJECT.md`、`PROJECT_STATE.md`、`TEST.md`、`DEPLOY.md`、`RELEASE_NOTES.md`；上游 `docs/` 保留参考。纯文档改动不升版本号，安装包与已发布 Release 附件不变。补充记录：`renderer = "system"`（GDI 退路）无候选框鼠标命中区域，右键菜单/左键/滚轮需使用默认 `renderer = "qingjian"`；切回青简渲染器后 `key_hint = "auto"` 会在停顿约 700ms 时显示五笔字根键位提示，不需要时设 `key_hint = "off"`（2026-12-25 已将本机用户配置设为 `renderer = "qingjian"`、`key_hint = "off"`，代码与版本不变）。
 
 ### 修复
 

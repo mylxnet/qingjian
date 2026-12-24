@@ -1,13 +1,13 @@
-# 项目状态 / 交接文档（0.4.2-lite）
+# 项目状态 / 交接文档（0.4.3-lite）
 
 ## 1. 当前状态
 
-- 版本：`0.4.2-lite`（三处 Cargo.toml 与 Cargo.lock 一致；安装包文件名含 `0.4.2-lite`）
+- 版本：`0.4.3-lite`（三处 Cargo.toml 与 Cargo.lock 一致；安装包文件名含 `0.4.3-lite`）
 - 基线：上游 `v0.4.1`（`6b66f9d0`），当前分支 `main`（原 `lite/0.4.1` 指向 `e831dd74`），目标仓库 `https://github.com/mylxnet/qingjian`（`main` 已开基础保护：禁强推/禁删除，允许直接推送）
-- 日期：2026-12-24（功能发布）；2026-12-25（文档重写）
-- 进度：0.4.2-lite 代码/测试/文档/打包/覆盖安装已完成；已提交并推送 `main`（功能提交 `e831dd74`，发布记录 `1295292a`，文档重写 `c5540170`）、打 tag `v0.4.2-lite`、创建 GitHub Release（`https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite`，附件已上传且与本地 26743219 字节一致）；2026-12-25 已重写根 `README.md`、新增 `doc/UPGRADE.md` 并全量校对 `doc/`；待用户重启应用验收 T12。
-- 本机安装位置：`D:\Program Files\Qingjian`（已覆盖安装 0.4.2-lite，Server 运行中）
-- 安装包：`target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（25.50 MB）
+- 日期：2026-12-24（0.4.2-lite 功能发布）；2026-12-25（文档重写、本机配置修复、0.4.3-lite 右键菜单修复）
+- 进度：0.4.3-lite 代码/测试/打包/覆盖安装已完成（本机已安装运行中），文档已同步到 0.4.3-lite；**待用户确认后提交推送 `main`、打 tag `v0.4.3-lite` 并发布 GitHub Release**。0.4.2-lite 已发布：`main` 功能提交 `e831dd74`、文档提交 `c5540170`/`64ad9607`，tag `v0.4.2-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite>（附件 26743219 字节）。
+- 本机安装位置：`D:\Program Files\Qingjian`（已覆盖安装 0.4.3-lite，Server 运行中 PID 12836，工作集 79.93 MB）
+- 安装包：`target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe`（25.40 MB / 26,635,452 字节，SHA256 `814BF19B34851FCC618480C708E6BE752A7FC84FEC737EEC8094BB77DDFD31F7`）
 
 ## 2. 已完成功能与改动
 
@@ -39,13 +39,24 @@
 - 代码能力：云联想/云端整句、AI 划词与面板翻译、语音、本地神经重排/知意选词重排、剪贴板历史与同步、词库/模型下载、32 位 TSF DLL；
 - 随包数据：`zhangju-full.qjm`、`dicts/general.qj`、`dicts/idioms.qj`、`vietnamese*.qj`、`codes/stroke.qj`、`assets/levels/*`。
 
-### 2.4 本机部署结果（0.4.2-lite）
+### 2.4 本机部署结果（0.4.2-lite，历史记录）
 
 - 覆盖安装：退出码 0，注册表 `DisplayName = 青简 0.4.2-lite`、`DisplayVersion = 0.4.2-lite`。
 - 目录：16 文件 **91.06 MB**（含待重启删除的旧 `qingjian_tsf-0.4.1-lite.dll` 3.27 MB）；`assets/levels` 已清理；重启后预计 15 文件约 87.79 MB。
 - 启动：通过 `explorer.exe` 启动 Server（PID 9696，父进程 explorer），工作集 79.68 MB；日志确认仅加载 `dict.qj`、`glossary-en/zh`、`english`、`english-ipa`、`emoji`、`wubi86`，无越南语/统计加载；出现一条旧 DLL 协议 12 与新 Server 协议 13 不同告警，重启后消失。
 - 用户配置：`%APPDATA%\Qingjian\config.toml` 已设 `[update] check = true`（旧 `double_shift_input` 等未知键被忽略）。
 - 备份：`E:\app\输入法\backup\Qingjian-0.4.1-installed`、`config.toml`、`config-before-w9.toml`、`baseline-typing.txt`、`lite-typing.txt`、`workspace-test-042.log`。
+
+### 2.5 0.4.3-lite 修复与本机验证（2026-12-25）
+
+- **右键菜单点外部关闭**：`apps/windows/server/src/ui/candidates/menu.rs` 打开菜单后 `SetCapture(hwnd)`；`WM_LBUTTONDOWN`/`WM_RBUTTONDOWN` 时 `pick()` 若光标不在菜单项上改为 `close()`；`close()` 在持有捕获时 `ReleaseCapture()`；窗口过程新增 `WM_CAPTURECHANGED | WM_CANCELMODE => close()`。菜单外点击只关闭菜单，不穿透下层窗口。
+- **本机配置修复**：`renderer` 从 `"system"` 改为 `"qingjian"`（恢复右键菜单/左键/滚轮，主题 `slate` 生效）；`key_hint` 从 `"auto"` 改为 `"off"`（不再弹五笔字根虚拟键盘）。备份：`config-before-renderer-fix.toml`、`config-before-keyhint-off.toml`。
+- **测试**：`cargo check --workspace --tests` exit 0；`cargo test --workspace -j 4` → **1718 passed，3 failed，2 ignored**（仅 3 个既有 TSF 键盘布局环境失败，与 0.4.2-lite 相同）；日志 `E:\app\输入法\backup\workspace-test-043.log`。
+- **构建**：`pwsh -File apps\windows\installer\build.ps1` exit 0 → `qingjian-0.4.3-lite-windows-x86_64-setup.exe`（26,635,452 字节 / 25.40 MB）。
+- **覆盖安装**：先停旧 Server 再静默安装（`/DIR="D:\Program Files\Qingjian"`）exit 0；卸载记录 `DisplayName = 青简 0.4.3-lite`、`DisplayVersion = 0.4.3-lite`、`InstallLocation = D:\Program Files\Qingjian\`。
+- **安装目录**：16 文件 91.05 MB（含待重启删除旧 `qingjian_tsf-0.4.2-lite.dll` 3.24 MB；重启后 15 文件约 87.81 MB）。
+- **Server**：经 `explorer.exe` 启动，PID 12836，工作集 79.93 MB；启动日志确认加载资源正常、`候选窗口与状态条使用青简渲染器 elapsed=16.202ms`；配置保留 `renderer="qingjian"`、`key_hint="off"`；协议版本仍 13。
+- **待办**：用户重启/注销使 0.4.3-lite DLL 生效并实测右键菜单点外部关闭；确认后提交推送并发布 `v0.4.3-lite`。
 
 ## 3. 踩过的坑（现象 / 根因 / 修复 / 教训）
 
@@ -127,6 +138,27 @@
 - 修复：用户在 GitHub 给经典 PAT 勾选 `workflow` 后重推成功（main `e831dd74` + tag `v0.4.2-lite`）；`gh release create` 上传附件成功。
 - 教训：自建仓库首次推送前确认 PAT 同时有 `repo` 与 `workflow`；token 值不要写进脚本或命令历史。
 
+### 3.13 候选框右键无反应（system 渲染器整窗穿透）
+
+- 现象：用户反馈在候选框界面点右键没有效果。检查用户配置发现 `[general] renderer = "system"`；该模式下左键点选候选、滚轮翻页、翻页箭头同样失效。
+- 根因：`renderer = "system"` 走 GDI 画法（`apps/windows/server/src/ui/candidates/mod.rs` 的 `show_gdi`），进入 GDI 分支前执行 `click::set_hits(Vec::new(), (0, 0))` 清空命中区域；`click.rs` 的 `WM_NCHITTEST` 在命中区域为空时全部返回 `HTTRANSPARENT`，鼠标消息直接穿透到下层应用。右键菜单处理代码（`WM_RBUTTONUP → handle_candidate_menu`）虽然存在，但窗口收不到鼠标事件，日志也没有「候选右键菜单」记录。上游 `v0.4.1` 也是同样设计，属配置落入退路路径，不是 0.4.2-lite 裁剪回归。
+- 修复（2026-12-25，仅本机配置，不改代码/版本/安装包）：备份配置为 `E:\app\输入法\backup\config-before-renderer-fix.toml`，将 `%APPDATA%\Qingjian\config.toml` 的 `renderer` 改为 `"qingjian"`；配置热加载后日志确认 `配置已热加载` 与 `候选窗口与状态条使用青简渲染器`，主题 `slate` 同时生效。
+- 教训：`renderer = "system"` 只是青简渲染器异常时的退路，GDI 画法没有鼠标命中区域；右键置顶/左键/滚轮翻页必须使用默认的青简渲染器。若以后确实需要在 system 渲染下使用鼠标，应按 `doc/UPGRADE.md` 走代码修复（补 GDI 命中区域）并升版本发布，而不是只改文档或配置。
+
+### 3.14 切回青简渲染器后弹出五笔字根虚拟键盘
+
+- 现象：切回 `renderer = "qingjian"` 后右键菜单恢复，但鼠标停在候选/右键时出现带五笔字形的虚拟键盘，影响使用。
+- 根因：用户配置 `[general] key_hint = "auto"`，青简渲染器下组句停顿约 700ms（`KeyHintState` 的 `HESITATION`）后会在候选窗旁显示键位提示（混输开启五笔时画五笔字根图）；原先 GDI 渲染器分支 `show_key_hint` 因 `content=None` 或没有 painter 不显示键位提示，所以切回青简渲染器后才显露。
+- 修复（2026-12-25，仅本机配置）：备份为 `E:\app\输入法\backup\config-before-keyhint-off.toml`，将 `%APPDATA%\Qingjian\config.toml` 的 `key_hint` 改为 `"off"`；日志确认 `配置已热加载`。设置界面也可在「输入 → 键位提示」选「关闭」。
+- 教训：GDI 退路不显示键位提示，切回青简渲染器时会显露 `key_hint = "auto"` 的停顿提示；不需要虚拟键盘的用户应显式关闭 `key_hint`。若以后要保留键位提示但避免遮挡右键菜单，需改代码（如菜单打开时临时隐藏键位提示）并升版本发布。
+
+### 3.16 候选右键菜单点外部不关闭
+
+- 现象：右键菜单可以弹出，但鼠标点菜单外/别的窗口后菜单仍留在屏幕上，不自动消失。
+- 根因：菜单窗口是 `WS_EX_NOACTIVATE` 不抢焦点的分层窗口，打开时没有捕获鼠标，收不到焦点变化消息；`menu.rs` 的 `pick()` 点击菜单外时 `item_under_cursor()` 返回 `None` 直接 `return` 不关闭，只有按键、候选窗重画或收起时才关。
+- 修复（0.4.3-lite）：打开菜单后 `SetCapture(hwnd)`；`pick()` 光标不在菜单项上时 `close()`；`close()` 中若当前捕获是本窗口则 `ReleaseCapture()`；窗口过程新增 `WM_CAPTURECHANGED | WM_CANCELMODE => close()`。点菜单外只关闭菜单、不穿透该次点击。
+- 教训：`WS_EX_NOACTIVATE` 弹出菜单要靠鼠标捕获而不是焦点来判断外部点击；捕获必须成对释放，并处理捕获被系统/其他窗口夺走的情况。
+
 ## 4. 架构决策
 
 | 决策 | 内容 |
@@ -140,6 +172,8 @@
 | 界面语言（0.4.2-lite） | 固定简体中文，只编入 `zh-Hans`；保留英文提示/译文/候选/音标 |
 | 输入模式（0.4.2-lite） | 仅中文（五笔 86 + 全拼）与英文模式；越南语/第三输入法彻底移除；协议 v13 |
 | 统计（0.4.2-lite） | 不展示统计页、不采集 `UsageStats`/`usage-hourly.tsv`；保留学习排序数据与 `input-log.jsonl` |
+| 右键菜单关闭（0.4.3-lite） | 菜单打开时捕获鼠标，点菜单外/失去捕获/`WM_CANCELMODE` 自动关闭；点外部不穿透，保留常规右键菜单体验 |
+| 渲染器与键位提示 | 默认 `renderer="qingjian"`（鼠标操作、主题依赖它）；`renderer="system"` 仅无鼠标退路；不需要虚拟键盘时 `key_hint="off"` |
 | 非 Windows 平台 | 整目录删除，仓库为纯 Windows 分支（保留 `apps/cli`、`apps/settings`、`apps/windows`） |
 | 随包数据来源 | 仓库 `data/generated` 为 gitignore，从本机备份安装目录复制所需 6 个 `.qj` 用于构建 |
 | 文档位置 | 精简版文档放 `doc/`；`README.md` 已于 2026-12-25 重写为个人精简版主页；上游 `docs/` 保留参考但不逐篇同步 |
@@ -150,15 +184,17 @@
 1. 旧 `qingjian_tsf-0.4.1-lite.dll`（协议 12）仍被已运行应用加载，安装器已登记重启后删除；重启/注销前 Server 日志会出现一条协议版本不同告警，不影响新启动应用。
 2. TSF 3 个布局相关测试因本机键盘布局失败（`layout.rs` 未改动），见 `doc/TEST.md`。
 3. 尚未做设置窗口截图/手工走查与用户实机打字验收（T12 待用户执行）。
-4. 首个 GitHub Release `v0.4.2-lite` 已发布；当前安装版本与 Release 相同，不会提示更新；后续发布更高版本 tag（如 `v0.4.3-lite`）才会在设置「关于」/菜单提示。
+4. 0.4.2-lite 已发布；0.4.3-lite 已构建安装但尚未提交推送/发布，发布前 0.4.2-lite 用户检查更新不会提示；发布 `v0.4.3-lite` 后旧版本应看到更新提示。
 5. 少量编译告警未清理，`clippy` 未跑。
 6. `D:\Program Files\Qingjian\licenses` 为空目录（旧 ONNX Runtime 许可已删除）。
 7. 备份目录 `E:\app\输入法\backup\Qingjian-0.4.1-installed`（347.61 MB）保留用于回滚，确认稳定后再决定是否删除。
 
 ## 6. 待办清单
 
-- [ ] 用户重启应用/注销或重启 Windows 使 0.4.2-lite DLL 生效，确认旧 `qingjian_tsf-0.4.1-lite.dll` 被删除、协议告警消失。
+- [ ] 用户重启应用/注销或重启 Windows 使 0.4.3-lite DLL 生效，确认旧 `qingjian_tsf-0.4.2-lite.dll` 被删除。
+- [ ] 用户实测 0.4.3-lite：候选右键菜单正常，点菜单外任意位置立即关闭；无五笔字根虚拟键盘干扰。
 - [ ] 用户实机打字验收 T12：中文界面、无统计页、五笔/拼音混输、置顶、英文提示/译文、自动造词正常。
+- [ ] 用户确认后提交 0.4.3-lite 代码/文档、推送 `main`、打 `v0.4.3-lite` tag、创建 GitHub Release 并上传 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`。
 - [x] 通过 WSL 提交（不提交 `target/`、`data/generated/`、二进制）并推送 `main`（`e831dd74`，文档发布记录 `1295292a`）。
 - [x] 打 tag `v0.4.2-lite`、`gh release create` 上传 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26743219 字节）并写中文说明。
 - [x] 发布后核对 Releases API：`v0.4.2-lite` 非 draft/非 prerelease，附件名 ASCII 且大小与本地一致，解析字段与 `qingjian-update` 一致（当前版本相同不提示更新）。
@@ -191,7 +227,7 @@ pwsh -File apps\windows\installer\build.ps1
 pwsh -File apps\windows\installer\build.ps1 -SkipBuild
 
 # 静默覆盖安装（注意引号）
-Start-Process -FilePath 'e:\app\输入法\qingjian\target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe' `
+Start-Process -FilePath 'e:\app\输入法\qingjian\target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe' `
   -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Program Files\Qingjian"' -Wait
 
 # 启动 Server（必须用 explorer，避免随命令会话结束被杀）
@@ -202,11 +238,11 @@ Start-Process -FilePath "$env:WINDIR\explorer.exe" -ArgumentList '"D:\Program Fi
 # 提交、推送与发布（WSL lxsyzd，用户确认后执行）
 cd /mnt/e/app/输入法/qingjian
 git remote set-url origin https://github.com/mylxnet/qingjian.git
-git add -A && git commit -m "精简版 0.4.2-lite：仅中文界面、移除统计与越南语模式、更新改读 GitHub Releases"
-git push -u origin main
-git tag v0.4.2-lite && git push origin v0.4.2-lite
-gh release create v0.4.2-lite target/installer/qingjian-0.4.2-lite-windows-x86_64-setup.exe \
-  --title "青简 0.4.2-lite（个人精简版）" --notes-file doc/RELEASE_NOTES.md
+git add -A && git commit -m "精简版 0.4.3-lite：修复候选右键菜单点外部自动关闭"
+git push origin main
+git tag v0.4.3-lite && git push origin v0.4.3-lite
+gh release create v0.4.3-lite target/installer/qingjian-0.4.3-lite-windows-x86_64-setup.exe \
+  --title "青简 0.4.3-lite（个人精简版）" --notes-file doc/RELEASE_NOTES.md
 ```
 
 ## 8. 回滚方法

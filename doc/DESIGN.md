@@ -1,8 +1,9 @@
-# 青简 0.4.2-lite 个人精简版 设计方案
+# 青简 0.4.3-lite 个人精简版 设计方案
 
-> 基于上游 qingjian-team/qingjian `v0.4.1`（提交 6b66f9d0，2026-12-09）裁剪的个人自用 Windows 版，当前版本号 `0.4.2-lite`。
+> 基于上游 qingjian-team/qingjian `v0.4.1`（提交 6b66f9d0，2026-12-09）裁剪的个人自用 Windows 版，当前版本号 `0.4.3-lite`。
 > `0.4.2-lite` 在 `0.4.1-lite` 基础上继续精简：界面只留简体中文（保留英文提示/译文）、删除越南语第三输入模式与日/英词汇等级表、删除统计功能与统计采集，更新检查改读自己的 GitHub 仓库 `mylxnet/qingjian` 的 Releases，并推送发布到该仓库。
-> 本文件记录裁剪方案与决策；`README.md` 已重写为 `0.4.2-lite` 个人精简版主页，后续升级流程见 [UPGRADE.md](UPGRADE.md)。上游原始 `docs/` 保留作参考，不再代表精简版功能。
+> `0.4.3-lite` 在此基础上修复候选右键菜单点菜单外不关闭的问题（鼠标捕获 + 点外部关闭/失去捕获关闭），并记录 `renderer`/`key_hint` 配置注意事项；版本号统一升为 `0.4.3-lite`。
+> 本文件记录裁剪方案与决策；`README.md` 已重写为 `0.4.3-lite` 个人精简版主页，后续升级流程见 [UPGRADE.md](UPGRADE.md)。上游原始 `docs/` 保留作参考，不再代表精简版功能。
 
 ## 1. 开发目的
 
@@ -121,13 +122,13 @@
 - **`build.ps1`**：
   - 去掉 `models-fetch.py`、`dicts-fetch.py` 联网取数与已删数据的检查（仅校验保留的随包数据存在）；去掉 `settings-runtime` 暂存与 `fetch-onnxruntime.ps1`；
   - 构建列表改为 `-p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings`，去掉 32 位 DLL、`qingjian-clipboard-app`、`qingjian-windows-settings`；
-  - 版本读取 `apps\windows\server\Cargo.toml` → `0.4.2-lite`；`-dev` 拼接逻辑不触发；`AppVersionNumeric=0.4.2`；产物 `target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`（ASCII，26,743,219 字节）。
+  - 版本读取 `apps\windows\server\Cargo.toml` → `0.4.3-lite`；`-dev` 拼接逻辑不触发；`AppVersionNumeric=0.4.3`；产物 `target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe`（ASCII，26,635,452 字节）。
 - **`qingjian.iss`**：
   - `[Files]` 移除：32 位 DLL、`qingjian-settings-legacy.exe`、`settings-runtime\*`、`onnxruntime.dll`、`zhangju-full.qjm`、`dicts\general.qj`、`dicts\idioms.qj`、`vietnamese*.qj`、`codes\*.qj`；保留其余数据与 `qingjian-clipboard.exe` 移除；
   - `[Icons]` 移除「青简旧版设置」；`[Run]`、`[UninstallRun]` 移除 32 位注册/反注册与旧版设置相关项；
   - `[InstallDelete]` 增加清理旧版遗留文件（`zhangju-full.qjm`、`data\generated\dicts`、`vietnamese*.qj`、`codes\*.qj`、`qingjian-settings-legacy.exe`、旧 WinUI 运行时文件、`onnxruntime.dll`、旧版 `qingjian_tsf-*-x86.dll`、`qingjian-clipboard.exe` 等），确保覆盖安装后安装目录真实变小；
   - `[InstallDelete]` 同时清掉升级前已下载到安装目录的结果；用户目录 `downloads\dicts\domain-*.qj` 在部署步骤中直接删除。
-- **版本号一致**：`apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处均为 `0.4.2-lite`；设置程序「关于」页读取 `CARGO_PKG_VERSION` 显示；安装包文件名与版本信息为 0.4.2 数字版 + lite 标签。
+- **版本号一致**：`apps/windows/server/Cargo.toml`、`apps/windows/tsf/Cargo.toml`、`apps/settings/Cargo.toml` 三处均为 `0.4.3-lite`；设置程序「关于」页读取 `CARGO_PKG_VERSION` 显示；安装包文件名与版本信息为 0.4.3 数字版 + lite 标签。
 - **更新检查**：0.4.2-lite 起读本仓库 GitHub Releases（`https://api.github.com/repos/mylxnet/qingjian/releases?per_page=20`），配置模板 `[update] check` 默认 `true`；`-lite` 正常参与版本比较（仅 `dev` 前缀不检查更新），发版流程见 [UPGRADE.md](UPGRADE.md)。
 
 ## 6. 功能保留对照（验收口径）
@@ -144,7 +145,7 @@
 
 ## 7. 界面变化
 
-- 新版设置程序：删除云服务页、剪贴板页、实验功能里的本地模型下载、对应快捷键录制项；0.4.2-lite 进一步删除「统计」页、侧栏/搜索统计入口与「界面语言」入口；侧栏保留 10 页（输入、候选、语言、外观、快捷键、短语、词库、生词本、高级、关于）；「关于」页版本号显示 `0.4.2-lite`。
+- 新版设置程序：删除云服务页、剪贴板页、实验功能里的本地模型下载、对应快捷键录制项；0.4.2-lite 进一步删除「统计」页、侧栏/搜索统计入口与「界面语言」入口；侧栏保留 10 页（输入、候选、语言、外观、快捷键、短语、词库、生词本、高级、关于）；「关于」页版本号显示 `0.4.3-lite`。
 - 开始菜单与卸载项：不再有「青简旧版设置」。
 - 候选窗、状态条、快捷键面板等主输入界面不变（中英模式，无越南语/第三输入法状态）。
 
@@ -164,7 +165,7 @@
   - 代码层：`cargo test` 对保留 crate（core、platform、learning、dictionary、translate 等）跑通；Windows 相关 crate `cargo check`/`clippy`；
   - 行为层：CLI 逐键计时对比、真实打字冒烟（全拼/五笔/混输/译文/英文/emoji/自定义短语/自动造词/右键置顶）；
   - 体验层：用户亲自安装验收，记录启动耗时、工作集、安装目录体积对比。
-- **文档**：根 `README.md` 为 0.4.2-lite 个人精简版主页；`doc/` 下维护 `UPGRADE.md`（升级手册）、`DEPLOY.md`、`PROJECT_STATE.md`、`TEST.md`、`CHANGELOG.md`、`RELEASE_NOTES.md`、本 `DESIGN.md` 与 `PROJECT.md`（历史技术方案）；上游 `docs/` 保留参考但不逐篇同步。
+- **文档**：根 `README.md` 为 0.4.3-lite 个人精简版主页；`doc/` 下维护 `UPGRADE.md`（升级手册）、`DEPLOY.md`、`PROJECT_STATE.md`、`TEST.md`、`CHANGELOG.md`、`RELEASE_NOTES.md`、本 `DESIGN.md` 与 `PROJECT.md`（历史技术方案）；上游 `docs/` 保留参考但不逐篇同步。
 
 ## 10. 已确认决策（2026-12-24 用户裁决）
 
@@ -177,6 +178,7 @@
 | 5 | 文档位置 | 精简版文档放 `doc/`；2026-12-25 起根 `README.md` 重写为个人精简版主页，新增 `doc/UPGRADE.md`；上游 `docs/` 保留参考不删 |
 | 6 | 0.4.2-lite 追加（2026-12-24） | 界面只留简体中文并删界面语言页（保留英文提示/英文候选/音标/候选旁英文译文/emoji）；删越南语输入模式与日/英 levels；删统计页并停止 UsageStats 采集（保留学习与 input-log）；更新改读 `https://github.com/mylxnet/qingjian` Releases；升 `0.4.2-lite`，推 `main` 并发布 Release |
 | 7 | 文档体系重写（2026-12-25） | 重写根 `README.md` 为个人精简版主页；新增 `doc/UPGRADE.md` 统一升级手册（自维护发版 + 可选同步上游）；全量校对 `doc/` 现有文档；上游 `docs/` 保留不删；纯文档改动不升版本号 |
+| 8 | 0.4.3-lite 修复（2026-12-25） | 候选右键菜单打开时 `SetCapture` 捕获鼠标，点菜单外任意位置/失去捕获/`WM_CANCELMODE` 时自动关闭并释放捕获；菜单外点击不穿透下层窗口；版本升 `0.4.3-lite`；记录 `renderer=system` 无鼠标命中、`key_hint=auto` 弹五笔字根键盘两项配置注意点 |
 
 ## 11. 开发计划与变更记录
 
@@ -197,11 +199,12 @@
 | 0.4.1-lite（实施完成） | 2026-12-24 | 按方案完成代码裁剪与清理、打包脚本改造、安装包构建、覆盖安装与实测；补齐 TEST/CHANGELOG/PROJECT_STATE/DEPLOY 文档 |
 | 0.4.2-lite | 2026-12-24 | 界面只留简体中文、删越南语模式与 levels、删统计功能与采集、更新改读 GitHub Releases、推送 main 并发布 Release |
 | 0.4.2-lite（文档） | 2026-12-25 | 重写 README、新增 UPGRADE.md、全量更新 doc/ 文档，方便后续自己发版与按需同步上游 |
+| 0.4.3-lite | 2026-12-25 | 右键菜单点外部自动关闭；验证 `renderer`/`key_hint` 配置注意事项；升版本打包覆盖安装 |
 
-## 12. 当前功能与文档体系（0.4.2-lite）
+## 12. 当前功能与文档体系（0.4.3-lite）
 
 - **输入**：五笔 86 + 全拼混输/分开输入、基础词库、自定义短语；学习/置顶/降权/删除、自动造词与五笔组词；中英模式（无越南语/第三输入法）。
-- **辅助**：英文提示/补全/音标、候选旁英文译文/中文释义（学习语言可选英语或关闭）、emoji/颜文字/符号、`v` 模式表达式读系统剪贴板。
+- **辅助**：英文提示/补全/音标、候选旁英文译文/中文释义（学习语言可选英语或关闭）、emoji/颜文字/符号、`v` 模式表达式读系统剪贴板；候选右键菜单支持点菜单外任意位置自动关闭（0.4.3-lite）。
 - **界面与更新**：简体中文单语言（`zh-Hans`），设置 10 页，无统计页/界面语言页；更新检查读 `mylxnet/qingjian` Releases，默认开启，只提示不自动下载。
-- **数据与打包**：随包 6 个 `.qj`（`dict`、`glossary-en`、`glossary-zh`、`english`、`english-ipa`、`schemes/wubi86`）+ emoji + sample；安装包 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26,743,219 字节）；安装目录约 91 MB（含待重启删除旧 DLL，重启后约 87.8 MB / 15 文件）。
+- **数据与打包**：随包 6 个 `.qj`（`dict`、`glossary-en`、`glossary-zh`、`english`、`english-ipa`、`schemes/wubi86`）+ emoji + sample；安装包 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`（26,635,452 字节）；安装目录约 91 MB（含待重启删除旧 DLL，重启后约 87.8 MB / 15 文件）。
 - **文档**：`README.md`（主页）、`doc/UPGRADE.md`（升级手册，后续发版先看它）、`doc/DEPLOY.md`、`doc/PROJECT_STATE.md`、`doc/TEST.md`、`doc/CHANGELOG.md`、`doc/RELEASE_NOTES.md`、`doc/DESIGN.md`、`doc/PROJECT.md`。

@@ -2941,7 +2941,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-settings"
-version = "0.4.2-lite"
+version = "0.4.3-lite"
 dependencies = [
  "bamboo-slip",
  "bamboo-slip-i18n",
@@ -2996,7 +2996,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-windows-server"
-version = "0.4.2-lite"
+version = "0.4.3-lite"
 dependencies = [
  "arboard",
  "bamboo-slip-i18n",
@@ -3024,7 +3024,7 @@ dependencies = [
 
 [[package]]
 name = "qingjian-windows-tsf"
-version = "0.4.2-lite"
+version = "0.4.3-lite"
 dependencies = [
  "png",
  "qingjian-core",

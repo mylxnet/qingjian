@@ -1,11 +1,26 @@
-# 测试记录（0.4.2-lite）
+# 测试记录（0.4.3-lite）
 
-- 测试日期：2026-12-24（代码与安装包）；2026-12-25 仅重写 README 与 `doc/` 文档，不改代码、版本与安装包，下方测试结果继续适用。
+- 测试日期：2026-12-24（0.4.2-lite 代码与安装包）；2026-12-25（文档重写、本机配置修复、0.4.3-lite 右键菜单修复与验证）
 - 环境：Windows 本机（PowerShell 7），Rust 1.100.0 MSVC（国内 rsproxy 源，`CARGO_NET_GIT_FETCH_WITH_CLI=false`），Inno Setup 7.1.1（`C:\Program Files\Inno Setup 7\ISCC.exe`）
-- 代码基线与分支：上游 `v0.4.1`（`6b66f9d0`）→ `lite/0.4.1`（0.4.1-lite）→ 当前 0.4.2-lite；目标仓库 `https://github.com/mylxnet/qingjian`
-- 保留的证据：`E:\app\输入法\backup\`（`baseline-typing.txt`、`lite-typing.txt`、`config-before-w9.toml`、`Qingjian-0.4.1-installed\`、`workspace-test-042.log`）
+- 代码基线与分支：上游 `v0.4.1`（`6b66f9d0`）→ `lite/0.4.1`（0.4.1-lite）→ `main`（0.4.2-lite → 当前 0.4.3-lite）；目标仓库 `https://github.com/mylxnet/qingjian`
+- 保留的证据：`E:\app\输入法\backup\`（`baseline-typing.txt`、`lite-typing.txt`、`config-before-w9.toml`、`config-before-renderer-fix.toml`、`config-before-keyhint-off.toml`、`Qingjian-0.4.1-installed\`、`workspace-test-042.log`、`workspace-test-043.log`）
 
-## 1. 代码测试（0.4.2-lite 最终结果）
+> 以下 §0 为当前版本 0.4.3-lite 最新验证；§1–§7 为 0.4.2-lite 与文档重写的历史记录，保留作对照。
+
+## 0. 0.4.3-lite 最新结果（2026-12-25）
+
+- 代码改动：`apps/windows/server/src/ui/candidates/menu.rs` 打开右键菜单时 `SetCapture(hwnd)`；`pick()` 在光标不在菜单项上时 `close()`；`close()` 中若捕获属于本窗口则 `ReleaseCapture()`；窗口过程新增 `WM_CAPTURECHANGED | WM_CANCELMODE => close()`。菜单外点击只关闭菜单、不穿透下层窗口。
+- 编译检查：`cargo check --workspace --tests` exit 0。
+- 全量测试：`cargo test --workspace -j 4` → **1718 passed，3 failed，2 ignored**（日志 `workspace-test-043.log`）；3 项失败仍为 `apps/windows/tsf/src/com/key/layout.rs` 既有键盘布局环境失败，与 0.4.2-lite 相同。
+- 版本：三处 app Cargo.toml 与 `Cargo.lock` 均为 `0.4.3-lite`；协议版本仍为 13。
+- 构建：`pwsh -File apps\windows\installer\build.ps1` exit 0 → `target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe`，**25.40 MB / 26,635,452 字节**，SHA256 `814BF19B34851FCC618480C708E6BE752A7FC84FEC737EEC8094BB77DDFD31F7`。
+- 覆盖安装：先停旧 Server，再静默安装到 `D:\Program Files\Qingjian`，exit 0；卸载记录 `DisplayName = 青简 0.4.3-lite`、`DisplayVersion = 0.4.3-lite`、`InstallLocation = D:\Program Files\Qingjian\`。
+- 安装目录：16 文件 **91.05 MB**（含待重启删除的旧 `qingjian_tsf-0.4.2-lite.dll` 3.24 MB；重启后预计 15 文件约 87.81 MB）。
+- Server 启动：通过 `explorer.exe` 启动，PID 12836，工作集 79.93 MB；启动日志确认 `dict.qj`、`glossary-en/zh`、`english`、`english-ipa`、`emoji`、`wubi86` 等加载正常，`候选窗口与状态条使用青简渲染器 elapsed=16.202ms`；配置保留 `renderer = "qingjian"`、`key_hint = "off"`。
+- 本机配置修复（不改代码）：`renderer` 由 `"system"` 改为 `"qingjian"`，热加载日志确认右键菜单恢复；随后 `key_hint` 由 `"auto"` 改为 `"off"`，热加载日志确认 17:51:49 `配置已热加载`，虚拟键盘不再弹出。
+- 待用户验收项：重启/注销后旧 0.4.2-lite DLL 清除；候选右键菜单点外部任意位置立即关闭；0.4.3-lite 尚未提交推送与发布（发布 `v0.4.3-lite` 后旧版可收到更新提示）。
+
+## 1. 代码测试（0.4.2-lite 历史结果，0.4.3-lite 通过项相同）
 
 ### 1.1 workspace 测试真实输出
 
@@ -106,11 +121,13 @@
 
 ## 6. 已知限制
 
-1. 旧 `qingjian_tsf-0.4.1-lite.dll`（协议 12）仍被运行中的应用加载，需重启相关应用/注销/重启 Windows 后彻底删除；期间与 0.4.2-lite Server（协议 13）会各打一条协议版本不同日志，重启后消失。
+1. 0.4.3-lite 安装后旧 `qingjian_tsf-0.4.2-lite.dll` 仍被运行中的应用加载，需重启相关应用/注销/重启 Windows 后彻底删除；重启后加载 `qingjian_tsf-0.4.3-lite.dll`（协议同为 13）。
 2. TSF 的 3 个键盘布局测试失败属未改动文件的既有环境差异，不影响构建与输入。
 3. `cargo check` 仍有少量未使用告警，`clippy` 未跑。
-4. 首个 GitHub Release `v0.4.2-lite` 已发布，当前版本相同不提示更新；后续发新 tag 后才可观察更新提示。`gh` 与 `git` 在 WSL `lxsyzd` 中执行，Windows 侧无 `git`。
-5. 根 `README.md` 已重写为 0.4.2-lite 个人精简版主页；上游 `docs/` 保留作参考但未逐篇同步，精简版以 `README.md` 与 `doc/` 为准。
+4. 已发布 Release `v0.4.2-lite`；0.4.3-lite 已构建安装但尚未提交推送与发布，待确认发布 `v0.4.3-lite` 后旧版本应可观察到更新提示。`gh` 与 `git` 在 WSL `lxsyzd` 中执行，Windows 侧无 `git`。
+5. 根 `README.md` 已重写并更新为 0.4.3-lite 个人精简版主页；上游 `docs/` 保留作参考但未逐篇同步，精简版以 `README.md` 与 `doc/` 为准。
+6. 0.4.3-lite 的右键菜单点外部关闭逻辑依赖 `SetCapture`/`ReleaseCapture`，已编译通过但 UI 行为需用户重启后人工确认（点菜单外、点任务栏/其他窗口、右键菜单内点空处）；若无响应，按 `PROJECT_STATE.md` §3.16 排查。
+7. `renderer = "system"`（GDI 退路）没有候选框鼠标命中区域：右键菜单、左键点选、滚轮翻页会穿透失效；必须使用默认 `renderer = "qingjian"`。2026-12-25 已为用户配置切回 `qingjian`（热加载日志确认），未改代码与安装包；详见 `PROJECT_STATE.md` §3.13。切回青简渲染器后，`key_hint = "auto"` 会在停顿约 700ms 时显示五笔字根键位提示，影响右键操作；已按用户要求设为 `key_hint = "off"`（热加载确认），详见 §3.14。
 
 ## 7. 文档重写校对（2026-12-25）
 

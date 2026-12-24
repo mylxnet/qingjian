@@ -2,7 +2,7 @@
   <img src="assets/icon/qingjian-mark.svg" alt="青简图标" height="108">
 </p>
 
-<h1 align="center">青简 0.4.2-lite（个人精简版）</h1>
+<h1 align="center">青简 0.4.3-lite（个人精简版）</h1>
 
 <p align="center"><strong>五笔 + 全拼混输 · 轻量、离线、自用的 Windows 输入法</strong></p>
 
@@ -13,11 +13,11 @@
 </p>
 
 > 基于 [qingjian-team/qingjian](https://github.com/qingjian-team/qingjian) `v0.4.1`（提交 `6b66f9d0`）裁剪维护的个人自用精简版，作者署名：**by Mr lin**。
-> 当前版本：**0.4.2-lite** ｜ 代码仓库：<https://github.com/mylxnet/qingjian> ｜ 下载：[Releases](https://github.com/mylxnet/qingjian/releases)
+> 当前版本：**0.4.3-lite** ｜ 代码仓库：<https://github.com/mylxnet/qingjian> ｜ 下载：[Releases](https://github.com/mylxnet/qingjian/releases)
 
 ## 这是什么
 
-这是从上游青简 `v0.4.1` 裁剪出来的 Windows 64 位自用版本：去掉不需要的云端、统计、多语言与非 Windows 平台代码和数据，专注日常中文输入与五笔/拼音混输，打字和候选更轻快，安装包更小（约 25.5 MB）。全部输入、词库、学习与英文译文都在本机完成，无账号、无云端请求（更新检查除外）。
+这是从上游青简 `v0.4.1` 裁剪出来的 Windows 64 位自用版本：去掉不需要的云端、统计、多语言与非 Windows 平台代码和数据，专注日常中文输入与五笔/拼音混输，打字和候选更轻快，安装包更小（约 25.4 MB）。全部输入、词库、学习与英文译文都在本机完成，无账号、无云端请求（更新检查除外）。
 
 如果你的目标是使用完整上游功能（整句模型、AI 翻译、语音、剪贴板同步、多平台），请使用 [上游仓库](https://github.com/qingjian-team/qingjian)。
 
@@ -49,7 +49,7 @@
 
 ## 下载与安装
 
-- 下载：[Releases](https://github.com/mylxnet/qingjian/releases) 中的附件 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（ASCII 文件名，约 25.5 MB）。
+- 下载：[Releases](https://github.com/mylxnet/qingjian/releases) 中的附件 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`（ASCII 文件名，约 25.4 MB）。
 - 系统要求：Windows 10/11 x64。
 - 本机约定安装目录：`D:\Program Files\Qingjian`（沿用原 AppId 与卸载记录，覆盖安装会保留 `%APPDATA%\Qingjian` 的配置与学习数据）。
 
@@ -58,7 +58,7 @@
 **静默覆盖安装**（PowerShell，目录含空格必须整体加引号）：
 
 ```powershell
-$setup = 'e:\app\输入法\qingjian\target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe'
+$setup = 'e:\app\输入法\qingjian\target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe'
 Start-Process -FilePath $setup `
   -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Program Files\Qingjian"' -Wait
 ```
@@ -68,7 +68,9 @@ Start-Process -FilePath $setup `
 ## 快速上手
 
 - 在任意输入框中切换到「青简」后即可打字：直接输入拼音（如 `nihao`）或五笔码（如 `ggll`），混输时按候选顺序选择；单字/词候选可用数字键或上下方向键选择（具体按键见设置「输入」「候选」）。
-- 候选上右键可置顶/取消置顶/降权/删除；常用词会随选择频率自动前置。
+- 候选上右键可置顶/取消置顶/降权/删除；左键点候选、滚轮翻页也可用；菜单打开后点菜单外任意位置或切换窗口会自动收起。这些鼠标操作依赖默认的「青简渲染器」（`[general] renderer = "qingjian"`，设置「输入」页可查看）；`renderer = "system"` 只是渲染器异常时的退路，不支持候选框鼠标操作。
+- 如在候选窗旁看到五笔字根/双拼虚拟键盘影响使用，可在设置「输入 → 键位提示」选「关闭」（对应 `[general] key_hint = "off"`）；`auto` 为停顿约 0.7 秒时提示，`always` 为一直显示。
+- 常用词会随选择频率自动前置。
 - 连续输入常用词组会自动造词；五笔连续单字可自动组词。
 - 中文模式下会显示英文候选/补全与音标；候选旁显示英文译词，可在「语言」页把学习语言设为「不显示译文」。
 - 设置项位于「青简设置」：可调整输入方案、候选数量、主题外观、快捷键、自定义短语、词库开关、生词本与更新检查。
@@ -117,7 +119,7 @@ pwsh -File apps\windows\installer\build.ps1
 pwsh -File apps\windows\installer\build.ps1 -SkipBuild
 ```
 
-产物：`target\installer\qingjian-0.4.2-lite-windows-x86_64-setup.exe`。若改动过版本号，先用不带 `--locked` 的 `cargo check`/`cargo build` 刷新 `Cargo.lock`，再交给脚本使用 `--locked`。`build.ps1` 与 `qingjian.iss` 是打包素材，必须保留。
+产物：`target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe`。若改动过版本号，先用不带 `--locked` 的 `cargo check`/`cargo build` 刷新 `Cargo.lock`，再交给脚本使用 `--locked`。`build.ps1` 与 `qingjian.iss` 是打包素材，必须保留。
 
 ## 项目结构
 
@@ -160,8 +162,8 @@ qingjian/
 | [doc/TEST.md](doc/TEST.md) | 测试用例、实际结果、性能/体积对比与已知限制 |
 | [doc/CHANGELOG.md](doc/CHANGELOG.md) | 版本变更记录（新增/优化/修复/调整） |
 | [doc/DESIGN.md](doc/DESIGN.md) | 裁剪方案、功能保留口径、决策与变更记录 |
-| [doc/PROJECT.md](doc/PROJECT.md) | 0.4.1-lite 详细技术方案（历史基线，含 0.4.2-lite 补充） |
-| [doc/RELEASE_NOTES.md](doc/RELEASE_NOTES.md) | 当前版本 `v0.4.2-lite` 的 Release 说明（发新版时重写） |
+| [doc/PROJECT.md](doc/PROJECT.md) | 0.4.1-lite 详细技术方案（历史基线，含 0.4.2/0.4.3 补充） |
+| [doc/RELEASE_NOTES.md](doc/RELEASE_NOTES.md) | 当前版本 `v0.4.3-lite` 的 Release 说明（发新版时重写） |
 
 上游原有 `docs/` 目录作为参考保留，未逐篇同步精简版改动；精简版以 `doc/` 下文档及仓库 Releases 为准。
 

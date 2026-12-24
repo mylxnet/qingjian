@@ -1,4 +1,4 @@
-# 后续升级手册（0.4.2-lite 起适用）
+# 后续升级手册（0.4.3-lite 起适用）
 
 本文是 `mylxnet/qingjian` 个人精简版的统一升级入口，覆盖两条升级链路：
 
@@ -9,17 +9,19 @@
 
 ## 1. 版本与发布基线
 
-- 当前版本：`0.4.2-lite`（三处 Cargo 版本、Cargo.lock、安装包、文档一致）
+- 当前版本：`0.4.3-lite`（三处 Cargo 版本、Cargo.lock、安装包、文档一致）
 - 上游基线：`qingjian-team/qingjian` `v0.4.1`（提交 `6b66f9d0`）
-- 协议版本：`PROTOCOL_VERSION = 13`（`crates/qingjian-platform/src/protocol/mod.rs`）
+- 协议版本：`PROTOCOL_VERSION = 13`（`crates/qingjian-platform/src/protocol/mod.rs`，0.4.3-lite 未变）
 - 自维护仓库：<https://github.com/mylxnet/qingjian>（`main` 已开启基础保护：禁强推/禁删除，允许直接推送）
-- 已发布：tag `v0.4.2-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite>，附件 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26,743,219 字节）
+- 已发布历史：`v0.4.2-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite>，附件 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26,743,219 字节）
+- 本版 `0.4.3-lite`：已构建并覆盖安装验证（安装包 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`，26,635,452 字节），提交、tag 与 Release 状态以 GitHub 仓库实际为准
 - 版本命名：`0.MINOR.PATCH-lite`，tag 为 `v0.Y.Z-lite`；更新检查按 tag 去 `v` 后比较，`-lite` 是正常发布版本（仅 `dev` 前缀不检查更新）。
 
 | 版本 | 日期 | 代码基线 | 安装包 / Release |
 | --- | --- | --- | --- |
 | 0.4.1-lite | 2026-12-24 | 上游 `v0.4.1` 裁剪（最终并入 `e831dd74`） | 本机覆盖安装验证，未单独发布 Release |
-| 0.4.2-lite | 2026-12-24 | `main` `e831dd74`（文档 `1295292a`） | `v0.4.2-lite`，附件 25.50 MB / 26,743,219 字节 |
+| 0.4.2-lite | 2026-12-24 | `main` `e831dd74`（文档 `64ad9607` 后） | `v0.4.2-lite`，附件 25.50 MB / 26,743,219 字节 |
+| 0.4.3-lite | 2026-12-25 | `main`（右键菜单点外部关闭；版本 0.4.3-lite） | 本机覆盖验证；附件 25.40 MB / 26,635,452 字节，Release 发布后以 GitHub 为准 |
 | 下个版本 | 待定 | `main` | 发版时在表末追加 |
 
 ## 2. 自己发版升级：完整 checklist
@@ -57,7 +59,7 @@ cargo check --workspace --tests
 cargo test --workspace -j 4
 ```
 
-- 基线结果（0.4.2-lite）：**1718 passed，3 failed，2 ignored**；3 项失败固定为 `apps/windows/tsf/src/com/key/layout.rs` 的键盘布局测试，属本机布局环境差异（0.4.1-lite 同样失败），不要为此改动 `layout.rs`。
+- 基线结果（0.4.3-lite，与 0.4.2-lite 相同）：**1718 passed，3 failed，2 ignored**；3 项失败固定为 `apps/windows/tsf/src/com/key/layout.rs` 的键盘布局测试，属本机布局环境差异（0.4.1-lite 同样失败），不要为此改动 `layout.rs`。
 - 若出现新的失败，按 `PROJECT_STATE.md` 的「现象 / 根因 / 修复 / 教训」记录，并更新 `doc/TEST.md`；不要只改测试断言掩盖功能回归。
 - 可选：`cargo clippy`、清理未使用告警。
 
@@ -152,6 +154,7 @@ curl -sS -H "Accept: application/vnd.github+json" \
 - Release 的 `tag_name`、`draft=false`、`prerelease=false` 正确；
 - 附件名为 ASCII，大小与本地安装包一致；
 - 用旧版本（例如 0.4.2-lite）打开设置「关于」能看到新版提示（更新检查读 Releases API，只提示不自动下载）；当前版本与 Release 相同则不提示更新。
+- 本版起，候选右键菜单打开后点击菜单外任意位置会自动关闭（`menu.rs` 捕获鼠标并处理 `WM_CAPTURECHANGED`/`WM_CANCELMODE`），升级后可用右键验证。
 
 ### 步骤 8：回滚
 
@@ -221,6 +224,8 @@ git log --oneline v0.4.1..v<上游版本> -- crates/qingjian-core crates/qingjia
 | 静默安装后装到 `D:\Program` | `/DIR` 路径含空格未整体加引号 | 卸载误装副本后按 DEPLOY.md 的整串参数重装 |
 | 推送 403 / workflow 被拒 | PAT 权限不足 | 经典 PAT 需 `repo`（改 workflow 时还需 `workflow`）；细粒度 PAT 需目标仓库 Contents=Read and write |
 | `cargo test` 3 个 TSF 布局测试失败 | 本机活动键盘布局与断言不一致，文件未改 | 属既有环境差异，记录即可；不要改 `layout.rs` 掩盖 |
+| 候选框右键无反应（左键/滚轮也失效） | `[general] renderer = "system"`：GDI 画法无命中区域，鼠标事件整窗穿透 | 设置「输入」或 `config.toml` 改回 `renderer = "qingjian"` 并热加载/重启；见 `PROJECT_STATE.md` §3.13 |
+| 停顿/右键时弹出带五笔字形的虚拟键盘 | 青简渲染器下 `[general] key_hint = "auto"` 在组句停顿约 700ms 后显示键位提示（五笔字根） | 设置「输入 → 键位提示」选关闭，或 `config.toml` 改 `key_hint = "off"`；见 `PROJECT_STATE.md` §3.14 |
 | 更新检查没有提示 | 当前版本等于最新 Release，或网络/API 失败 | 用 Releases API 核对 `tag_name` 与当前版本；只有更高版本才提示 |
 | 旧配置出现未知字段 | 旧版字段（`double_shift_input` 等）仍在 | serde 自动忽略；无需处理，可按需清理 |
 
