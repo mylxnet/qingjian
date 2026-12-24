@@ -5,7 +5,7 @@
 - 版本：`0.4.3-lite`（三处 Cargo.toml 与 Cargo.lock 一致；安装包文件名含 `0.4.3-lite`）
 - 基线：上游 `v0.4.1`（`6b66f9d0`），当前分支 `main`（原 `lite/0.4.1` 指向 `e831dd74`），目标仓库 `https://github.com/mylxnet/qingjian`（`main` 已开基础保护：禁强推/禁删除，允许直接推送）
 - 日期：2026-12-24（0.4.2-lite 功能发布）；2026-12-25（文档重写、本机配置修复、0.4.3-lite 右键菜单修复）
-- 进度：0.4.3-lite 代码/测试/打包/覆盖安装已完成（本机已安装运行中），文档已同步到 0.4.3-lite；**待用户确认后提交推送 `main`、打 tag `v0.4.3-lite` 并发布 GitHub Release**。0.4.2-lite 已发布：`main` 功能提交 `e831dd74`、文档提交 `c5540170`/`64ad9607`，tag `v0.4.2-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite>（附件 26743219 字节）。
+- 进度：0.4.3-lite 代码/测试/打包/覆盖安装已完成，文档已同步；已提交并推送 `main`（`2f6dba49`）、打 tag `v0.4.3-lite`、创建 GitHub Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.3-lite>（附件 26,635,452 字节，与本地一致）；待用户重启应用使 0.4.3-lite DLL 生效并验收。0.4.2-lite 已发布：`main` 功能提交 `e831dd74`、文档提交 `c5540170`/`64ad9607`，tag `v0.4.2-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite>（附件 26743219 字节）。
 - 本机安装位置：`D:\Program Files\Qingjian`（已覆盖安装 0.4.3-lite，Server 运行中 PID 12836，工作集 79.93 MB）
 - 安装包：`target\installer\qingjian-0.4.3-lite-windows-x86_64-setup.exe`（25.40 MB / 26,635,452 字节，SHA256 `814BF19B34851FCC618480C708E6BE752A7FC84FEC737EEC8094BB77DDFD31F7`）
 
@@ -194,7 +194,8 @@
 - [ ] 用户重启应用/注销或重启 Windows 使 0.4.3-lite DLL 生效，确认旧 `qingjian_tsf-0.4.2-lite.dll` 被删除。
 - [ ] 用户实测 0.4.3-lite：候选右键菜单正常，点菜单外任意位置立即关闭；无五笔字根虚拟键盘干扰。
 - [ ] 用户实机打字验收 T12：中文界面、无统计页、五笔/拼音混输、置顶、英文提示/译文、自动造词正常。
-- [ ] 用户确认后提交 0.4.3-lite 代码/文档、推送 `main`、打 `v0.4.3-lite` tag、创建 GitHub Release 并上传 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`。
+- [x] 提交并推送 0.4.3-lite（`2f6dba49`）、打 `v0.4.3-lite` tag、创建 GitHub Release 并上传 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`（Release API 核对附件 26,635,452 字节一致、非 draft、非 prerelease）。
+- [ ] 旧版本（0.4.2-lite）验证更新提示：释放 `v0.4.3-lite` 后，0.4.2-lite 设置「关于」应提示新版（当前安装已是 0.4.3-lite，不再提示）。
 - [x] 通过 WSL 提交（不提交 `target/`、`data/generated/`、二进制）并推送 `main`（`e831dd74`，文档发布记录 `1295292a`）。
 - [x] 打 tag `v0.4.2-lite`、`gh release create` 上传 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26743219 字节）并写中文说明。
 - [x] 发布后核对 Releases API：`v0.4.2-lite` 非 draft/非 prerelease，附件名 ASCII 且大小与本地一致，解析字段与 `qingjian-update` 一致（当前版本相同不提示更新）。

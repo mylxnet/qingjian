@@ -13,15 +13,15 @@
 - 上游基线：`qingjian-team/qingjian` `v0.4.1`（提交 `6b66f9d0`）
 - 协议版本：`PROTOCOL_VERSION = 13`（`crates/qingjian-platform/src/protocol/mod.rs`，0.4.3-lite 未变）
 - 自维护仓库：<https://github.com/mylxnet/qingjian>（`main` 已开启基础保护：禁强推/禁删除，允许直接推送）
-- 已发布历史：`v0.4.2-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite>，附件 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26,743,219 字节）
-- 本版 `0.4.3-lite`：已构建并覆盖安装验证（安装包 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`，26,635,452 字节），提交、tag 与 Release 状态以 GitHub 仓库实际为准
+- 已发布：`v0.4.3-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.3-lite>，附件 `qingjian-0.4.3-lite-windows-x86_64-setup.exe`（26,635,452 字节，与本地一致）；`main` 功能提交 `2f6dba49`
+- 历史发布：`v0.4.2-lite`，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.2-lite>，附件 `qingjian-0.4.2-lite-windows-x86_64-setup.exe`（26,743,219 字节）
 - 版本命名：`0.MINOR.PATCH-lite`，tag 为 `v0.Y.Z-lite`；更新检查按 tag 去 `v` 后比较，`-lite` 是正常发布版本（仅 `dev` 前缀不检查更新）。
 
 | 版本 | 日期 | 代码基线 | 安装包 / Release |
 | --- | --- | --- | --- |
 | 0.4.1-lite | 2026-12-24 | 上游 `v0.4.1` 裁剪（最终并入 `e831dd74`） | 本机覆盖安装验证，未单独发布 Release |
 | 0.4.2-lite | 2026-12-24 | `main` `e831dd74`（文档 `64ad9607` 后） | `v0.4.2-lite`，附件 25.50 MB / 26,743,219 字节 |
-| 0.4.3-lite | 2026-12-25 | `main`（右键菜单点外部关闭；版本 0.4.3-lite） | 本机覆盖验证；附件 25.40 MB / 26,635,452 字节，Release 发布后以 GitHub 为准 |
+| 0.4.3-lite | 2026-12-25 | `main` `2f6dba49`（右键菜单点外部自动关闭） | `v0.4.3-lite`，附件 25.40 MB / 26,635,452 字节，Release <https://github.com/mylxnet/qingjian/releases/tag/v0.4.3-lite> |
 | 下个版本 | 待定 | `main` | 发版时在表末追加 |
 
 ## 2. 自己发版升级：完整 checklist
