@@ -4,7 +4,7 @@ use super::frame::Frame;
 use super::indicator::IndicatorState;
 use super::key::{CaretEdit, KeyOutcome};
 use super::session::SessionId;
-use crate::config::{KeyCombo, SwitchKeys, ThirdInputMethod};
+use crate::config::{KeyCombo, SwitchKeys};
 
 /// Server 下发给 DLL 的「按键行为」设置。
 ///
@@ -24,10 +24,6 @@ pub struct InputSettings {
     /// 内置英文模式总开关（`[general] english_mode`）。
     pub english_mode: bool,
 
-    /// 连按两次 Shift 切换到的第三输入法。
-    #[serde(default)]
-    pub double_shift_input: ThirdInputMethod,
-
     /// 中文模式下 Shift+字母进组句（`[general] shift_letter = "compose"`）。DLL 据此决定没在组句时
     /// 按住 Shift 敲的字母吃不吃：缺省交给应用，开着时送 Server 起一段组句（`⇧C` 接 `pan` 出「C盘」）。
     #[serde(default)]
@@ -46,10 +42,6 @@ pub struct InputSettings {
     /// 否则 Photoshop 画布这类没有文本框的地方收不到 W / H / V 这些单键快捷键。老 Server 不带，按给。
     #[serde(default = "english_candidates_default")]
     pub english_candidates: bool,
-
-    /// 组句中的按需 AI 快捷键；旧 Server 没有这项。
-    #[serde(default)]
-    pub predict: Option<KeyCombo>,
 
     /// 朗读当前高亮候选的快捷键（`[shortcut] pronounce`，缺省不绑定）。
     /// DLL 只在组句时转发；带 Alt 的组合另走 TSF 保留键。旧 Server 不带时按关处理。
@@ -112,12 +104,10 @@ impl Default for InputSettings {
             toggle_punctuation: None,
             switch_mode: SwitchKeys::default(),
             english_mode: true,
-            double_shift_input: ThirdInputMethod::Off,
             shift_letter_compose: false,
             restore_mode: false,
             toggle_traditional: None,
             english_candidates: true,
-            predict: None,
             pronounce: None,
             show_english_pronunciation: false,
             single_chars: None,
@@ -141,7 +131,6 @@ mod tests {
     #[test]
     fn old_server_settings_disable_the_new_preserved_shortcut() {
         let input = InputSettings {
-            predict: Some(KeyCombo::PREDICT_DEFAULT),
             single_chars: Some(KeyCombo::SINGLE_CHARS_DEFAULT),
             next_word: Some(KeyCombo::NEXT_WORD_DEFAULT),
             syllable_jump: true,
@@ -152,12 +141,10 @@ mod tests {
             serde_json::from_value::<InputSettings>(wire.clone()).unwrap(),
             input
         );
-        wire.as_object_mut().unwrap().remove("predict");
         wire.as_object_mut().unwrap().remove("single_chars");
         wire.as_object_mut().unwrap().remove("next_word");
         wire.as_object_mut().unwrap().remove("syllable_jump");
         let old = serde_json::from_value::<InputSettings>(wire).unwrap();
-        assert_eq!(old.predict, None);
         assert_eq!(old.single_chars, None);
         assert_eq!(old.next_word, None);
         assert!(!old.syllable_jump);
@@ -235,7 +222,7 @@ pub enum ServerMessage {
         text: Option<String>,
     },
 
-    /// 不由按键触发的重绘（云联想补词、本地整句模型重排到达），或鼠标点候选窗口上屏后的新状态。
+    /// 不由按键触发的重绘，或鼠标点候选窗口上屏后的新状态。
     Update {
         /// 会话标识。
         session: SessionId,
@@ -257,10 +244,6 @@ pub enum ServerMessage {
         /// 全局模式：`Some(true)` 英文、`Some(false)` 中文，DLL 与自己不同就跟上；`None` 不动（老 Server 没有待切换时）。
         english: Option<bool>,
 
-        /// 全局第三输入法状态；旧 Server 不带时为 `None`，DLL 保留本地状态。
-        #[serde(default)]
-        vietnamese: Option<bool>,
-
         /// 按键行为设置；老 DLL 不认识这个字段，读到时忽略（serde 默认忽略多余字段）。
         #[serde(default)]
         input: InputSettings,
@@ -268,17 +251,6 @@ pub enum ServerMessage {
         /// 右键菜单打勾用的开关状态（v7 起）。
         #[serde(default)]
         indicator: IndicatorState,
-    },
-
-    /// 收到「翻译选中文字」快捷键：请 DLL 在读编辑会话里取当前选区，用
-    /// [`super::ClientMessage::Selection`] 回。这是对触发快捷键那次 [`super::ClientMessage::Key`] 的应答
-    /// （替代常规 [`Self::KeyResult`]）；随后 DLL 发来的 `Selection` 才引出翻译候选帧。
-    RequestSelection {
-        /// 会话标识。
-        session: SessionId,
-
-        /// 请求标识，回时带上。
-        request: u64,
     },
 }
 
@@ -290,8 +262,7 @@ impl ServerMessage {
             | Self::KeyResult { session, .. }
             | Self::Committed { session, .. }
             | Self::Update { session, .. }
-            | Self::ModeSync { session, .. }
-            | Self::RequestSelection { session, .. } => session,
+            | Self::ModeSync { session, .. } => session,
         }
     }
 }

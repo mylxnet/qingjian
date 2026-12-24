@@ -11,7 +11,7 @@ pub struct Entry {
 
     pub license: String,
 
-    /// 元数据里写的数据版本（从词库仓库下的是 `dict.toml` 的 `version`），没写是空的；「词库」页据此显示「更新」。
+    /// 元数据里写的数据版本，没写是空的。
     pub version: String,
 
     /// 打不开的坏文件：照样列出来好让人移除。

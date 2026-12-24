@@ -39,9 +39,8 @@ pub enum ClientMessage {
         session: SessionId,
     },
 
-    /// 组句期间 DLL 定时轮询：取云联想的异步结果（云端候选 / 整句补全）。Server 拉一次
-    /// `poll_prediction`，把最新组句状态经 [`super::ServerMessage::Update`] 回给 DLL。传输仍是一问一答，
-    /// 云结果靠 DLL 侧定时器拉取，不需要 Server 主动推。
+    /// 组句期间 DLL 定时轮询：取点击上屏等异步结果。Server 把最新组句状态经
+    /// [`super::ServerMessage::Update`] 回给 DLL。传输仍是一问一答，靠 DLL 侧定时器拉取，不需要 Server 主动推。
     Poll {
         /// 会话标识。
         session: SessionId,
@@ -66,22 +65,6 @@ pub enum ClientMessage {
 
         /// 现在是私密输入。
         private: bool,
-    },
-
-    /// 回应 [`super::ServerMessage::RequestSelection`]：应用当前选中的文字（供「翻译选中文字」）。
-    /// DLL 在读编辑会话里用 `GetSelection` + `GetText` 取；没有选区 / 读不到时 `text` 为空串。
-    Selection {
-        /// 会话标识。
-        session: SessionId,
-
-        /// 请求标识，对上是哪一次 [`super::ServerMessage::RequestSelection`]。
-        request: u64,
-
-        /// 选中的文字；没有选区时为空串。
-        text: String,
-
-        /// 选区的屏幕矩形（拿翻译候选窗口摆在它下方，与组句候选窗一致）；取不到是鼠标处近似。
-        rect: ScreenRect,
     },
 
     /// 组句更新后，DLL 在编辑会话里量到组句范围的屏幕矩形，发来让 Server 把候选窗口摆到光标下方。
@@ -124,10 +107,6 @@ pub enum ClientMessage {
 
         /// `true` 英文模式，`false` 中文模式。
         english: bool,
-
-        /// 越南语第三输入法；旧 DLL 不带时为 `false`。
-        #[serde(default)]
-        vietnamese: bool,
     },
 
     /// 取全局中英模式：激活、得到焦点时各一次，前台、没在组句时再定时问（别的应用或悬浮状态条可能切过）。
@@ -170,7 +149,6 @@ impl ClientMessage {
             | Self::Poll { session }
             | Self::Surrounding { session, .. }
             | Self::Privacy { session, .. }
-            | Self::Selection { session, .. }
             | Self::PositionCandidates { session, .. }
             | Self::HideCandidates { session }
             | Self::CandidateHit { session, .. }

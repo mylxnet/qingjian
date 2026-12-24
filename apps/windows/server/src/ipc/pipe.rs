@@ -88,10 +88,6 @@ pub fn serve_pipe(
             ),
         }
     }
-    let waker = sender.clone();
-    router.set_rescoring_wake(Arc::new(move || {
-        let _ = waker.send(Work::Wake);
-    }));
     let listener = Listener {
         name: name.to_owned(),
         sddl,

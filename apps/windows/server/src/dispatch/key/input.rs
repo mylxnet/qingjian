@@ -12,18 +12,6 @@ impl Router {
     /// 功能键靠键码，其余靠字符。组句中修饰键 + 数字是快捷键；带 Ctrl / Alt / Win 而没配到快捷键的键归应用。
     /// 表达式模式里 Shift + 数字打的是 `^ * ( )`，不当快捷键。
     pub(crate) fn apply_key(&mut self, event: &KeyEvent) -> Effect {
-        if event.modifiers.vietnamese_mode {
-            return self.apply_vietnamese(event);
-        }
-        if !self.vietnamese.is_empty() {
-            let prefix = self.vietnamese.commit();
-            self.composed = None;
-            let effect = self.apply_key(event);
-            return match event.character {
-                Some(c) => with_prefix(Some(prefix), effect, c),
-                None => Effect::Changed(Some(prefix)),
-            };
-        }
         if self.config.toggle_traditional.is_some_and(|combo| {
             event.virtual_key == combo.key.to_ascii_uppercase() as u32
                 && event.modifiers.chord() == combo.modifiers.into()
@@ -87,26 +75,6 @@ impl Router {
         }
         if let Some(effect) = self.apply_commit_key(event) {
             return effect;
-        }
-        let combo = self.config.predict;
-        // 句号键是 VK_OEM_PERIOD；ASCII 0x2E 对应 Delete。
-        let key = if combo.key == '.' {
-            0xBE
-        } else {
-            combo.key.to_ascii_uppercase() as u32
-        };
-        if self.composing()
-            && self.config.cloud_enabled
-            && self.engine.prediction_enabled()
-            && event.virtual_key == key
-            && event.modifiers.chord() == combo.modifiers.into()
-        {
-            if self.request_manual_prediction() {
-                // 显式要求刷新时回到第一页，让新的 AI 首选可以置顶。
-                self.highlight = 0;
-                self.navigated = false;
-            }
-            return Effect::Navigated;
         }
         if self.composing()
             && !self.engine.expression_mode()
@@ -349,14 +317,11 @@ impl Router {
             codes::TAB if self.engine.english_mode() => {
                 Effect::Changed(Some(self.commit_highlighted()))
             }
-            // 中文模式 Tab：有整句补全就接受，否则下一页。
-            codes::TAB => match self.sentence.take() {
-                Some(sentence) => Effect::Changed(Some(self.engine.accept_prediction(&sentence))),
-                None => {
-                    self.page(1);
-                    Effect::Navigated
-                }
-            },
+            // 中文模式 Tab：下一页。
+            codes::TAB => {
+                self.page(1);
+                Effect::Navigated
+            }
             codes::DOWN if self.config.two_area_arrows() => self.two_area_key(Arrow::Down),
             // 竖排在光标上方倒着排时（1 号在最底）：↓ 没处可去时拿来开符号面板，↑ 改为往序号大的方向走
             codes::DOWN if self.candidates_reversed() && self.open_panel_from_key() => {
@@ -716,7 +681,7 @@ impl Router {
     }
 
     pub(in crate::dispatch) fn composing(&self) -> bool {
-        !self.engine.composition().is_empty() || !self.vietnamese.is_empty()
+        !self.engine.composition().is_empty()
     }
 }
 

@@ -25,8 +25,8 @@ pub struct DictionariesConfig {
     pub blocked: Vec<String>,
 }
 
-/// 缺省打开的随包领域词库：成语四字全拼几乎不歧义，收益稳；其余按需打开。
-pub const DEFAULT_DOMAINS: [&str; 1] = ["idioms"];
+/// 缺省打开的随包领域词库：精简版不再随包领域词库，缺省为空。
+pub const DEFAULT_DOMAINS: [&str; 0] = [];
 
 impl Default for DictionariesConfig {
     fn default() -> Self {

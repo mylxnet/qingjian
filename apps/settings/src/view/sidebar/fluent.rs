@@ -1,5 +1,5 @@
 //! Windows 11 设置的左侧导航：各页一行（Fluent 彩色图标），选中项左边一段强调色竖条；
-//! 底部分隔线下是界面语言与「关于」。搜索框与标题栏在 [`super::super::titlebar`]。
+//! 底部分隔线下是「关于」。搜索框与标题栏在 [`super::super::titlebar`]。
 
 use std::sync::{Arc, OnceLock};
 
@@ -8,7 +8,7 @@ use bamboo_slip::taffy::{
 };
 use bamboo_slip::{BoxPaint, Fill, RenderError, SvgImage, Ui, Visual};
 
-use super::{language, logo, navigation};
+use super::{logo, navigation};
 use crate::message::Message;
 use crate::page_id::PageId;
 use crate::view::Page;
@@ -55,8 +55,7 @@ pub fn sidebar(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError>
         Visual::solid(page.theme.colors.line, 0.0),
         &[],
     )?;
-    let language = language(ui, page)?;
-    let mut bottom = vec![line, language];
+    let mut bottom = vec![line];
     bottom.extend(navigation(ui, page, &[PageId::About])?);
     let bottom = ui.scene().node(
         Style {
@@ -129,7 +128,7 @@ fn index(id: PageId) -> usize {
 fn icons() -> &'static [Arc<SvgImage>] {
     static ICONS: OnceLock<Vec<Arc<SvgImage>>> = OnceLock::new();
     ICONS.get_or_init(|| {
-        let sources: [&[u8]; 12] = [
+        let sources: [&[u8]; 9] = [
             include_bytes!("../../../assets/nav/input.svg"),
             include_bytes!("../../../assets/nav/candidates.svg"),
             include_bytes!("../../../assets/nav/language.svg"),
@@ -137,11 +136,8 @@ fn icons() -> &'static [Arc<SvgImage>] {
             include_bytes!("../../../assets/nav/shortcuts.svg"),
             include_bytes!("../../../assets/nav/phrases.svg"),
             include_bytes!("../../../assets/nav/dictionaries.svg"),
-            include_bytes!("../../../assets/nav/cloud.svg"),
-            include_bytes!("../../../assets/nav/stats.svg"),
             include_bytes!("../../../assets/nav/vocabulary.svg"),
             include_bytes!("../../../assets/nav/advanced.svg"),
-            include_bytes!("../../../assets/nav/experimental.svg"),
         ];
         sources
             .iter()

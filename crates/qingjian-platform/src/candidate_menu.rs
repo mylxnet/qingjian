@@ -14,9 +14,6 @@ pub enum CandidateAction {
     /// 用户输入并覆盖当前学习语言的译文。
     EditTranslation,
 
-    /// 请云模型按当前学习语言重新生成译文。
-    RegenerateTranslation,
-
     /// 在当前输入码下排第一：写一条权重最高的自定义短语。
     Pin,
 
@@ -52,7 +49,7 @@ pub enum CandidateAction {
 
 /// 不经过中文 `Composition` 的输入法候选上下文。
 ///
-/// 越南语、将来的日语/韩语等只需提供稳定命名空间、当前输入码和译词目标语言，
+/// 将来的日语/韩语等只需提供稳定命名空间、当前输入码和译词目标语言，
 /// 即可复用候选排序学习和右键菜单；命名空间会隔离各输入法及中文拼音的学习数据。
 #[derive(Debug, Clone, Copy)]
 pub struct IndependentInputContext<'a> {
@@ -68,9 +65,8 @@ impl IndependentInputContext<'_> {
 }
 
 impl CandidateAction {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 11] = [
         Self::EditTranslation,
-        Self::RegenerateTranslation,
         Self::Pin,
         Self::Unpin,
         Self::Demote,
@@ -86,7 +82,6 @@ impl CandidateAction {
     pub fn label(self) -> &'static str {
         match self {
             Self::EditTranslation => tr("candidate_menu.edit_translation"),
-            Self::RegenerateTranslation => tr("candidate_menu.regenerate_translation"),
             Self::Pin => tr("candidate_menu.pin"),
             Self::Unpin => tr("candidate_menu.unpin"),
             Self::Demote => tr("candidate_menu.demote"),
@@ -129,9 +124,6 @@ pub fn actions(
     let mut actions = Vec::new();
     if engine.translation_target(candidate).is_some() {
         actions.push(CandidateAction::EditTranslation);
-        if engine.prediction_enabled() {
-            actions.push(CandidateAction::RegenerateTranslation);
-        }
     }
     if let Some((code, text)) = engine.pin_target(candidate) {
         let mut pinned = phrases.to_vec();
@@ -200,16 +192,12 @@ pub fn independent_actions(
     if engine.external_candidate_demotion(&key, &candidate.text) > 0 {
         actions.push(CandidateAction::Undemote);
     }
-    if engine.learning_language() != Language::Chinese && engine.prediction_enabled() {
-        actions.push(CandidateAction::RegenerateTranslation);
-    }
     actions
 }
 
-/// 独立输入法菜单操作的结果。`translation_request` 有值时，壳应向模型请求该目标语言的译词。
+/// 独立输入法菜单操作的结果。
 pub struct IndependentActionOutcome {
     pub notice: String,
-    pub translation_request: Option<Language>,
 }
 
 pub fn perform_independent(
@@ -220,29 +208,22 @@ pub fn perform_independent(
 ) -> Option<IndependentActionOutcome> {
     let key = context.learning_key();
     let text = &candidate.text;
-    let (notice, translation_request) = match action {
+    let notice = match action {
         CandidateAction::Promote => {
             engine.promote_external_candidate(&key, text);
-            (format!("「{text}」已提权"), None)
+            format!("「{text}」已提权")
         }
         CandidateAction::Demote => {
             engine.demote_external_candidate(&key, text);
-            (format!("「{text}」已降权"), None)
+            format!("「{text}」已降权")
         }
         CandidateAction::Undemote => {
             engine.undemote_external_candidate(&key, text);
-            (format!("已取消「{text}」的降权"), None)
+            format!("已取消「{text}」的降权")
         }
-        CandidateAction::RegenerateTranslation => (
-            "模型正在重新生成译词…".to_owned(),
-            Some(context.translation_language),
-        ),
         _ => return None,
     };
-    Some(IndependentActionOutcome {
-        notice,
-        translation_request,
-    })
+    Some(IndependentActionOutcome { notice })
 }
 
 /// 菜单项做完的结果。
@@ -291,9 +272,9 @@ pub fn perform(
         picked: None,
     };
     match action {
-        CandidateAction::EditTranslation
-        | CandidateAction::RegenerateTranslation
-        | CandidateAction::Promote => notice(tr("candidate_menu.needs_window").to_owned()),
+        CandidateAction::EditTranslation | CandidateAction::Promote => {
+            notice(tr("candidate_menu.needs_window").to_owned())
+        }
         CandidateAction::Pin | CandidateAction::Unpin => {
             let Some((code, stored)) = engine.pin_target(candidate) else {
                 return notice(tr_args("candidate_menu.cant_pin", &[("text", &text)]));
@@ -451,17 +432,17 @@ mod tests {
 
     #[test]
     fn independent_input_namespaces_isolate_learning_keys() {
-        let vietnamese = IndependentInputContext {
-            namespace: "vi",
-            input: "tieengs",
-            translation_language: Language::Chinese,
-        };
         let japanese = IndependentInputContext {
             namespace: "ja-romaji",
             input: "nihon",
             translation_language: Language::Chinese,
         };
-        assert_eq!(vietnamese.learning_key(), "vi:tieengs");
+        let korean = IndependentInputContext {
+            namespace: "ko-hangul",
+            input: "hangeul",
+            translation_language: Language::Chinese,
+        };
         assert_eq!(japanese.learning_key(), "ja-romaji:nihon");
+        assert_eq!(korean.learning_key(), "ko-hangul:hangeul");
     }
 }

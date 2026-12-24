@@ -30,23 +30,6 @@ fn contact_commits_break_the_code_phrase_window() {
 }
 
 #[test]
-fn accepted_cloud_sentence_breaks_the_code_phrase_window() {
-    struct Model;
-    impl qingjian_core::sentence::LanguageModel for Model {
-        fn log_prob(&self, _previous: Option<&str>, word: &str) -> Option<f64> {
-            (word == "开").then_some(-1.0)
-        }
-    }
-    let mut engine = engine().with_language_model(Box::new(Model));
-    engine.set_phonetic(true);
-    commit(&mut engine, "a", "甲");
-    engine.set_input("kai");
-    assert_eq!(engine.accept_prediction("开"), "开");
-    commit(&mut engine, "efgh", "乙");
-    assert!(!has_word(&mut engine, "abef", "甲乙"));
-}
-
-#[test]
 fn reapplying_unchanged_options_keeps_the_phrase_window() {
     let mut engine = engine();
     commit(&mut engine, "a", "甲");

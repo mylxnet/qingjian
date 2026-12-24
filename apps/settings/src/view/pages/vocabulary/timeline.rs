@@ -1,4 +1,4 @@
-//! 生词本的「时间线」视图：哪天（可往前后翻）、大字的相遇次数、当天第一次见到几个生词与连续输入几天、
+//! 生词本的「时间线」视图：哪天（可往前后翻）、大字的相遇次数、当天第一次见到几个生词、
 //! 按小时的记忆色带（悬停看每个钟点几个词），下面一条条相遇（说法大字、中文在下、右边时刻，单个词再带一句例句）。
 
 use bamboo_slip::taffy::{
@@ -15,7 +15,7 @@ use qingjian_learning::LoggedEncounter;
 use super::parts::{pager, row, text, wrapped_text};
 use crate::i18n::{tr, tr_args};
 use crate::message::Message;
-use crate::stats::group_digits;
+use crate::numbers::group_digits;
 use crate::view::Page;
 use crate::vocabulary::{PAGE_SIZE, Vocabulary};
 
@@ -55,7 +55,6 @@ pub fn timeline(
         &[
             ("n", &group_digits(book.first_seen() as u64)),
             ("day", &day),
-            ("streak", &book.streak()),
         ],
     );
     out.push(paragraph(ui, theme, &lines, Some(colors.text))?);

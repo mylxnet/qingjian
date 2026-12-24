@@ -10,7 +10,6 @@ use qingjian_platform::code_tables::AuxCodeSources;
 use qingjian_platform::{
     AuxCodeConfig, DictionariesConfig, UpdateConfig, UserDirs, extra_dictionaries,
 };
-use qingjian_predict::PredictConfig;
 use qingjian_translate::DOWNLOADED_DIR;
 
 /// 随包与用户数据目录：启动与热加载用的是同一批（词库、码表）。
@@ -113,9 +112,6 @@ pub(crate) struct ConfigReload {
 
     /// 上次看到的 mtime。
     pub(super) last_mtime: Option<SystemTime>,
-
-    /// 已应用的 `[predict]`。
-    pub(super) applied_predict: PredictConfig,
 
     /// 已应用的 `[dictionaries]`。
     pub(super) applied_dictionaries: DictionariesConfig,

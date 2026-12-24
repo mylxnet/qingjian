@@ -120,13 +120,10 @@ impl Engine {
                 ..candidate.clone()
             });
         let candidate = restored.as_ref().unwrap_or(candidate);
-        // 整句与纯汉字生成整句不记词频；按路径或模型切词逐条记转移（喂个人 n-gram），路径要在拼音消耗前重算
-        let sentence_words = matches!(
-            candidate.kind,
-            CandidateKind::Sentence | CandidateKind::Generated
-        )
-        .then(|| self.sentence_words(candidate))
-        .flatten();
+        // 整句不记词频；按路径切词逐条记转移（喂个人 n-gram），路径要在拼音消耗前重算
+        let sentence_words = (candidate.kind == CandidateKind::Sentence)
+            .then(|| self.sentence_words(candidate))
+            .flatten();
         // 用户是否显式挑了备选整句（对照最近一次查询里排在最前的整句，排在它前面的词不算）：用于按自选权重记转移
         let picked_non_lead = self.last_query.borrow().as_ref().is_some_and(|snapshot| {
             snapshot.scope == self.composition.scope()
@@ -211,26 +208,6 @@ impl Engine {
             CandidateKind::Emoji | CandidateKind::Kaomoji | CandidateKind::Symbol => {
                 self.consumed_by(candidate)
             }
-            // 云端词是针对整段作用域要的（拼音可能有错，按音节对不上），上屏吃掉整段；词库里没有的记成用户词
-            CandidateKind::Cloud => {
-                if let Some(syllables) = self.learned_syllables(candidate) {
-                    let learned = Candidate {
-                        syllables,
-                        ..candidate.clone()
-                    };
-                    if !self.knows_word(&learned) {
-                        self.learner.learn_word(&learned.text, &learned.syllables);
-                    }
-                }
-                self.learner.record(candidate);
-                let (consumed, input) = self.whole_scope();
-                self.learner
-                    .record_choice(&input, &reading, &candidate.text);
-                (consumed, input)
-            }
-            // 模型直接生成的整句可能夹杂英文（`yongdockerbushuhenfangbian`），按整个作用域消耗；
-            // 纯汉字且音节对齐的切词与短句选择记忆在下方统一写入
-            CandidateKind::Generated => self.whole_scope(),
             // 英文词与快捷候选对应整段作用域；选中的英文词记次数并进个人英文词表，下次同样的前缀它靠前。
             // 若命中「英文头 + 拼音尾」且用户只选了英文头本身（`firefoxliulanqi` 选 Firefox），只吃英文头、留尾段拼音继续选
             CandidateKind::English | CandidateKind::Shortcut | CandidateKind::Custom(_) => {
@@ -265,7 +242,6 @@ impl Engine {
             keys.push_str(code);
         }
         let log_id = self.log_commit(&keys, &candidate.text, source);
-        self.meter_commit(&candidate.text, source, false);
         // 上屏带译词的中文候选：那一刻用户看着这条译词，记进词汇（英文候选的中文释义不是学习语言，不记；
         // 自定义短语不标译文）。壳按布局下标上屏时，候选可能是从 `query()` 直接拿的、没经过 `annotate`：
         // 这时照候选窗的查法补一份（[`Self::displayed_translation`]）。`candidate` 在开头已换回简体，
@@ -292,23 +268,6 @@ impl Engine {
                     .note_word(translation.language, &sense.text, &candidate.text);
             }
             self.record_encounter(&candidate.text, translation, used_sense.unwrap_or(0));
-        } else if matches!(
-            candidate.kind,
-            CandidateKind::Sentence | CandidateKind::Generated
-        ) {
-            self.translate_for_encounter(&candidate.text);
-        }
-        // 词库里有、释义表里没有的词：交给释义兜底在后台问云端，写进个人释义表，下次就有译词；私密输入中不问
-        if matches!(
-            candidate.kind,
-            CandidateKind::Chinese | CandidateKind::Cloud | CandidateKind::Code
-        ) && self.gloss_filler.is_enabled()
-            && !self.private
-            && self.translator.language() != Language::Chinese
-            && self.translator.translate(&candidate.text).is_none()
-        {
-            self.gloss_filler
-                .request(self.translator.language(), &candidate.text);
         }
         let keep_wubi_temp_z = self.wubi_temp_pinyin(self.composition.scope()).is_some()
             && consumed < self.composition.scope().len();
@@ -340,7 +299,7 @@ impl Engine {
                     self.learn_code_phrase(&candidate.text);
                 }
             }
-            CandidateKind::Chinese | CandidateKind::Cloud => {
+            CandidateKind::Chinese => {
                 let explicit = self.learner.weight(&candidate.text) > 0;
                 self.record_word(
                     &candidate.text,
@@ -355,7 +314,7 @@ impl Engine {
                     self.learner.record(candidate);
                 }
             }
-            CandidateKind::Sentence | CandidateKind::Generated => match sentence_words {
+            CandidateKind::Sentence => match sentence_words {
                 Some(words) => {
                     // 句末的英文词（我想学好rust 的 rust）记进个人英文词表，和英文候选上屏一样
                     if let Some(word) = words.last().filter(|w| is_english_word(w)) {
@@ -395,10 +354,8 @@ impl Engine {
             None
         } else if split {
             self.finish_buffer(BUFFER_PHRASE_MAX_CHARS)
-        } else if matches!(
-            candidate.kind,
-            CandidateKind::Sentence | CandidateKind::Generated
-        ) && self
+        } else if candidate.kind == CandidateKind::Sentence
+            && self
             .chain
             .buffer_words()
             .iter()
@@ -413,16 +370,13 @@ impl Engine {
         // 避免误按空格发出的错整句（如 版本好 / 开发这）反过来挡住用户后续手选的正确整词或备选整句
         let mut recorded_choice = matches!(
             candidate.kind,
-            CandidateKind::Chinese | CandidateKind::Code | CandidateKind::Cloud
+            CandidateKind::Chinese | CandidateKind::Code
         );
         if !recorded_choice
             && picked_non_lead
             && !buffer_left
             && phrase.is_none()
-            && matches!(
-                candidate.kind,
-                CandidateKind::Sentence | CandidateKind::Generated
-            )
+            && candidate.kind == CandidateKind::Sentence
             && !input.is_empty()
             && candidate.text.chars().count() <= SENTENCE_WORD_MAX_CHARS
         {
@@ -434,11 +388,7 @@ impl Engine {
         self.note_text(&candidate.text);
         let learned = matches!(
             candidate.kind,
-            CandidateKind::Chinese
-                | CandidateKind::Code
-                | CandidateKind::Cloud
-                | CandidateKind::Sentence
-                | CandidateKind::Generated
+            CandidateKind::Chinese | CandidateKind::Code | CandidateKind::Sentence
         );
         // 自动空格补在上屏文本里，退格撤销按补过空格的字数数；自定义短语与快捷候选是用户 / 规则给定的原文，不改
         let verbatim = matches!(
@@ -460,7 +410,7 @@ impl Engine {
                 input,
                 chosen: matches!(
                     candidate.kind,
-                    CandidateKind::Chinese | CandidateKind::Code | CandidateKind::Cloud
+                    CandidateKind::Chinese | CandidateKind::Code
                 )
                 .then(|| candidate.text.clone()),
                 choice: recorded_choice.then(|| Choice {

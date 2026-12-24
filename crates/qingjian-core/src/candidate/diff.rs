@@ -39,14 +39,11 @@ pub fn differs_from_lead(lead: &Candidate, other: &Candidate) -> Vec<Range<usize
     ranges
 }
 
-/// 拼音打出来的中文候选（含模型按按键直接生成的整句）；表情、符号、英文、快捷候选和形码不比。
+/// 拼音打出来的中文候选（含整句）；表情、符号、英文、快捷候选和形码不比。
 fn comparable(candidate: &Candidate) -> bool {
     matches!(
         candidate.kind,
-        CandidateKind::Chinese
-            | CandidateKind::Cloud
-            | CandidateKind::Sentence
-            | CandidateKind::Generated
+        CandidateKind::Chinese | CandidateKind::Sentence
     )
 }
 
@@ -115,7 +112,7 @@ mod tests {
         assert!(differs_from_lead(&lead, &other).is_empty());
     }
 
-    /// 学过的整句、云端候选带的音节与本地整句不完全一样，照样逐字比。
+    /// 学过的整句带的音节与本地整句不完全一样，照样逐字比。
     #[test]
     fn syllables_recorded_differently_are_still_compared() {
         let lead = candidate(
@@ -127,12 +124,6 @@ mod tests {
             "shi xian yi bian shu ru zhong wen zhengju",
         );
         assert_eq!(marked(&lead, &learned), ["遍"]);
-        let mut generated = candidate("实现以便输入中文证据", "");
-        generated.kind = CandidateKind::Generated;
-        assert_eq!(marked(&lead, &generated), ["以便"]);
-        let mut cloud = candidate("实现一边输入中文政据", "");
-        cloud.kind = CandidateKind::Cloud;
-        assert_eq!(marked(&lead, &cloud), ["政"]);
     }
 
     #[test]

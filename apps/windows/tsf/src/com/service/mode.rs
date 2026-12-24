@@ -30,14 +30,7 @@ impl TextService_Impl {
     /// 自己按开关登记，这里只管激活之后的变化），设置窗口改完不用切走再切回输入法。
     pub(super) fn apply_mode_settings(&self, english_mode: bool, switch_keys: SwitchKeys) {
         let was_enabled = self.mode_state.enabled();
-        let third = self
-            .input_settings
-            .get()
-            .map_or(qingjian_platform::ThirdInputMethod::Off, |input| {
-                input.double_shift_input
-            });
-        self.mode_state
-            .set_settings(english_mode, switch_keys, third);
+        self.mode_state.set_settings(english_mode, switch_keys);
         // 关掉内置英文模式时立刻回中文，别停在一个再也切不回去的英文状态（Server 那份也跟着回中文）。
         if !english_mode && self.mode_state.english() {
             self.mode_state.set_english(false);
@@ -74,7 +67,6 @@ impl TextService_Impl {
         let pronounce = input.pronounce.filter(|combo| combo.modifiers.option);
         let always_on_changing = self.punctuation_combo.get() != input.toggle_punctuation
             || self.traditional_combo.get() != input.toggle_traditional
-            || self.predict_combo.get() != input.predict
             || self.pronounce_combo.get() != pronounce;
         if always_on_changing
             && let Some(thread_mgr) = self.thread_mgr.borrow().clone()
@@ -85,29 +77,6 @@ impl TextService_Impl {
         // 获焦可能早于 Activate；与标点键一样，只有登记成功才记住组合，下一拍可补登记。
         self.sync_punctuation_key(input.toggle_punctuation);
         self.sync_traditional_key(input.toggle_traditional);
-        if self.predict_combo.get() != input.predict
-            && let Some(thread_mgr) = self.thread_mgr.borrow().clone()
-            && let Ok(keystroke) = thread_mgr.cast::<ITfKeystrokeMgr>()
-        {
-            if let Some(combo) = self.predict_combo.take() {
-                preserved::unregister(&keystroke, &preserved::GUID_PREDICT, combo);
-            }
-            if let Some(combo) = input.predict {
-                match preserved::register(
-                    &keystroke,
-                    self.client_id.get(),
-                    &preserved::GUID_PREDICT,
-                    combo,
-                    "AI 联想（青简）",
-                ) {
-                    Ok(()) => {
-                        self.predict_combo.set(Some(combo));
-                        log(&format!("AI 联想快捷键已登记为保留键: {combo}"));
-                    }
-                    Err(error) => log(&format!("登记 AI 联想快捷键失败: {error}")),
-                }
-            }
-        }
         // 带 Alt 的组合不会进入普通击键 sink，必须登记成保留键；命中后仍只在组句时接管。
         if self.pronounce_combo.get() != pronounce
             && let Some(thread_mgr) = self.thread_mgr.borrow().clone()
@@ -219,14 +188,8 @@ impl TextService_Impl {
     }
 
     /// 跟上 Server 的全局模式（别的应用切过、点了悬浮状态条）：改状态、刷指示器，不再回报。
-    pub(super) fn adopt_mode(&self, english: bool, vietnamese: Option<bool>) {
-        let vietnamese = vietnamese.unwrap_or_else(|| self.mode_state.vietnamese());
-        if (english != self.mode_state.english() || vietnamese != self.mode_state.vietnamese())
-            && self.switch_mode(english)
-        {
-            if vietnamese && self.mode_state.third_enabled() {
-                self.mode_state.set_vietnamese(true);
-            }
+    pub(super) fn adopt_mode(&self, english: bool) {
+        if english != self.mode_state.english() && self.switch_mode(english) {
             self.refresh_mode_indicator();
         }
     }
@@ -243,7 +206,7 @@ impl TextService_Impl {
                 self.apply_input_settings(reply.input);
                 self.apply_indicator_state(reply.indicator);
                 if let Some(english) = reply.english {
-                    self.adopt_mode(english, reply.vietnamese);
+                    self.adopt_mode(english);
                 }
             }
             Some(Err(error)) => {
@@ -333,9 +296,8 @@ impl TextService_Impl {
     /// 把用户切出的模式报给 Server，成为全局模式。
     pub(super) fn report_mode(&self) {
         let english = self.mode_state.english();
-        let vietnamese = self.mode_state.vietnamese();
         if let Some(client) = self.engine.borrow_mut().as_mut()
-            && let Err(error) = client.mode_changed(english, vietnamese)
+            && let Err(error) = client.mode_changed(english)
         {
             log(&format!("上报中英模式失败: {error}"));
         }

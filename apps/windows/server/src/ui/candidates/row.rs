@@ -74,7 +74,7 @@ pub(crate) fn from_candidate(
         diff: Vec::new(),
         code,
         annotation,
-        cloud: candidate.kind == CandidateKind::Cloud,
+        cloud: false,
     }
 }
 

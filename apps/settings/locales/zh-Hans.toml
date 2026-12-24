@@ -115,13 +115,8 @@ half_width = "半角"
 system_ctrl_space = "Ctrl + Space（系统）"
 switch_keys = "切换键"
 switch_keys_caps = "勾上后 Caps Lock 只切大小写"
-double_shift_input = "连按两次 Shift 切换第三输入法"
 shift_letter = "Shift + 字母"
 ctrl_space_failed = "Windows 未能更新 Ctrl + Space，请重新打开设置后重试。"
-
-[third_input]
-off = "不启用"
-vietnamese = "越南语"
 
 [candidates]
 page_size = "每页候选数"
@@ -745,7 +740,7 @@ exported = "已导出到 {path}"
 met = "个词与你相遇"
 today = "今天"
 this_day = "这天"
-first_seen = "其中 {n} 个是你{day}第一次见到的生词。\n已连续输入 {streak} 天"
+first_seen = "其中 {n} 个是你{day}第一次见到的生词。"
 day_title = "{title}　{n} 个词"
 none_today = "这天还没有遇到词"
 none_today_info = "上屏带译词的中文会记在这里"

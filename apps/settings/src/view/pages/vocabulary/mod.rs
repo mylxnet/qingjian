@@ -12,7 +12,7 @@ use bamboo_slip::{
 
 use crate::i18n::tr;
 use crate::message::Message;
-use crate::stats::language_name;
+use crate::vocabulary::language_name;
 use crate::view::Page;
 use crate::view::parts::actions::with_notice;
 use crate::view::parts::controls::dropdown;

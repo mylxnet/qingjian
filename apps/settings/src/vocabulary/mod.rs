@@ -14,19 +14,33 @@ pub use format::Format;
 pub use sort::Sort;
 pub use view::View;
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use jiff::civil::Date;
 use qingjian_core::{Language, Translator, VocabularySummary};
-use qingjian_learning::figures::recent_start;
-use qingjian_learning::{LoggedEncounter, UsageStats, VocabularyBook, VocabularyEntry};
+use qingjian_learning::{LoggedEncounter, VocabularyBook, VocabularyEntry};
 use qingjian_platform::GeneralConfig;
 use qingjian_translate::{Glossary, downloaded_glossary};
 
 use crate::i18n::{tr, tr_args};
-use crate::stats::language_name;
 use crate::system::paths;
+
+/// 学习语言在界面上的名字。
+pub fn language_name(language: Language) -> &'static str {
+    tr(match language {
+        Language::Chinese => "languages.zh",
+        Language::English => "languages.en",
+        Language::Japanese => "languages.ja",
+        Language::Spanish => "languages.es",
+        Language::Vietnamese => "languages.vi",
+        Language::German => "languages.de",
+    })
+}
+
+/// 「近 7 天」（含今天）的头一天。
+fn recent_start(today: Date) -> Date {
+    today.saturating_sub(jiff::Span::new().days(6))
+}
 
 /// 一页列几个词。
 pub const PAGE_SIZE: usize = 50;
@@ -41,9 +55,6 @@ pub struct Vocabulary {
 
     /// 正在看的语言的全部相遇，按时间先后。
     encounters: Vec<LoggedEncounter>,
-
-    /// 打过字的日子（输入统计），算连续输入几天。
-    typed_days: BTreeSet<Date>,
 
     /// 英→中释义表，给没有中文的老记录补一个；没装或不是英语为 `None`。
     glossary: Option<Glossary>,
@@ -71,15 +82,6 @@ impl Vocabulary {
     /// 学习语言关着为 `None`。
     pub fn load(general: &GeneralConfig) -> Option<Self> {
         let mut vocabulary = Self::with_book(VocabularyBook::open(path()), language(general)?);
-        let dir = paths::user_dirs()
-            .map(|dirs| dirs.records())
-            .unwrap_or_default();
-        vocabulary.typed_days = UsageStats::open(&dir)
-            .days()
-            .into_iter()
-            .filter(|(_, usage)| usage.hanzi > 0)
-            .map(|(date, _)| date)
-            .collect();
         vocabulary.glossary = english_glossary();
         vocabulary.reload();
         Some(vocabulary)
@@ -102,7 +104,6 @@ impl Vocabulary {
             view: View::default(),
             day: today,
             encounters: Vec::new(),
-            typed_days: BTreeSet::new(),
             glossary: None,
             language,
             languages,

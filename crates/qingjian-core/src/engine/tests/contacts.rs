@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use super::{CountingLearner, EchoPredictor, MemoryLogger};
+use super::{CountingLearner, MemoryLogger};
 use crate::shuangpin::Scheme;
 use crate::{CandidateKind, Contact, Engine};
 use qingjian_dictionary::Dictionary;
@@ -87,26 +87,6 @@ fn committing_a_name_learns_and_logs_nothing() {
     assert_eq!(engine.learner().weight("中文"), 1);
     let logged = format!("{:?}", log.lock().unwrap());
     assert!(!logged.contains("张伟"), "{logged}");
-}
-
-#[test]
-fn names_are_not_sent_to_the_cloud() {
-    let submitted = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let mut engine = engine().with_predictor(Box::new(EchoPredictor {
-        submitted: submitted.clone(),
-        replies: Vec::new(),
-        sentence: true,
-    }));
-    engine.set_input("zhangwei");
-    let query = engine.query().unwrap();
-    assert!(query.candidates.items.iter().any(|c| c.text == "张伟"));
-    engine.request_prediction(None, &query.candidates.items);
-    let request = submitted.borrow()[0].clone();
-    assert!(
-        !request.candidates.iter().any(|c| c == "张伟"),
-        "{request:?}"
-    );
-    assert!(!request.guess.contains("张伟"), "{request:?}");
 }
 
 #[test]

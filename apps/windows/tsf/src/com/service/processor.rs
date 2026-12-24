@@ -24,38 +24,11 @@ impl ITfTextInputProcessor_Impl for TextService_Impl {
         let keystroke: ITfKeystrokeMgr = thread_mgr.cast()?;
         let sink: ITfKeyEventSink = self.to_interface();
         unsafe { keystroke.AdviseKeyEventSink(tid, &sink, true)? };
-        let (combo, panel_combo) = preserved::load_combos();
-        match preserved::register(
-            &keystroke,
-            tid,
-            &preserved::GUID_TRANSLATE,
-            combo,
-            "翻译选中文字",
-        ) {
-            Ok(()) => {
-                self.translate_combo.set(Some(combo));
-                log(&format!("翻译选中文字快捷键已登记为保留键: {combo}"));
-            }
-            Err(error) => log(&format!("登记翻译快捷键失败: {error}")),
-        }
-        if panel_combo != combo {
-            match preserved::register(
-                &keystroke,
-                tid,
-                &preserved::GUID_TRANSLATE_PANEL,
-                panel_combo,
-                "翻译组",
-            ) {
-                Ok(()) => self.translate_panel_combo.set(Some(panel_combo)),
-                Err(error) => log(&format!("translate panel preserved key failed: {error}")),
-            }
-        }
-
         self.client_id.set(tid);
         // 连不上 Server、没定时器都不致命。
         match PollTimer::new(self.engine.clone(), self.shared.clone(), tid) {
             Ok(timer) => *self.poll_timer.borrow_mut() = Some(timer),
-            Err(error) => log(&format!("挂云联想轮询定时器失败: {error}")),
+            Err(error) => log(&format!("挂轮询定时器失败: {error}")),
         }
 
         if self.profile_cookie.get().is_none() {
@@ -129,17 +102,8 @@ impl ITfTextInputProcessor_Impl for TextService_Impl {
             if let Some(combo) = self.punctuation_combo.take() {
                 preserved::unregister_punctuation(&keystroke, combo);
             }
-            if let Some(combo) = self.predict_combo.take() {
-                preserved::unregister(&keystroke, &preserved::GUID_PREDICT, combo);
-            }
             if let Some(combo) = self.pronounce_combo.take() {
                 preserved::unregister(&keystroke, &preserved::GUID_PRONOUNCE, combo);
-            }
-            if let Some(combo) = self.translate_combo.take() {
-                preserved::unregister(&keystroke, &preserved::GUID_TRANSLATE, combo);
-            }
-            if let Some(combo) = self.translate_panel_combo.take() {
-                preserved::unregister(&keystroke, &preserved::GUID_TRANSLATE_PANEL, combo);
             }
             let _ = unsafe { keystroke.UnadviseKeyEventSink(self.client_id.get()) };
         }

@@ -67,16 +67,6 @@ fn punct_commits_defaults_off() {
 }
 
 #[test]
-fn double_shift_third_input_defaults_off() {
-    assert_eq!(
-        GeneralConfig::default().double_shift_input,
-        ThirdInputMethod::Off
-    );
-    let general: GeneralConfig = toml::from_str("double_shift_input = \"vietnamese\"\n").unwrap();
-    assert_eq!(general.double_shift_input, ThirdInputMethod::Vietnamese);
-}
-
-#[test]
 fn aux_code_key_falls_back_to_the_default() {
     let mut general = GeneralConfig::default();
     assert_eq!(general.aux_code_key(), ';');
@@ -271,11 +261,3 @@ fn legacy_shuangpin_and_zhuyin_keys_are_read_but_scheme_wins() {
     assert!(!general.is_zhuyin());
 }
 
-#[test]
-fn ui_language_defaults_to_simplified_chinese_and_system_follows_the_system() {
-    assert_eq!(GeneralConfig::default().ui_locale(), "zh-Hans");
-    let general: GeneralConfig = toml::from_str("ui_language = \"system\"\n").unwrap();
-    assert_eq!(general.ui_locale(), "");
-    let general: GeneralConfig = toml::from_str("ui_language = \"vi\"\n").unwrap();
-    assert_eq!(general.ui_locale(), "vi");
-}

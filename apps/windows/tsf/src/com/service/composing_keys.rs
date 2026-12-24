@@ -31,8 +31,7 @@ impl TextService_Impl {
         let input = self.input_settings.get().unwrap_or_default();
         let active = self.shared.composing()
             && !self.shared.translating()
-            && !self.shared.text_box()
-            && !self.mode_state.vietnamese();
+            && !self.shared.text_box();
         let reserved = self.always_on_preserved_combos(&input);
         let desired =
             desired_composing_keys(active, &input, self.shared.syllable_jump_mask(), &reserved);
@@ -165,15 +164,11 @@ impl TextService_Impl {
         }
     }
 
-    fn always_on_preserved_combos(&self, input: &InputSettings) -> [Option<KeyCombo>; 8] {
+    fn always_on_preserved_combos(&self, input: &InputSettings) -> [Option<KeyCombo>; 4] {
         [
-            self.translate_combo.get(),
-            self.translate_panel_combo.get(),
             self.traditional_combo.get(),
             self.punctuation_combo.get(),
-            self.predict_combo.get(),
             self.pronounce_combo.get(),
-            input.predict,
             input.pronounce,
         ]
     }

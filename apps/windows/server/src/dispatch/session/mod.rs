@@ -55,8 +55,6 @@ impl Router {
     pub(super) fn commit_raw_for(&mut self, session: SessionId) -> Option<String> {
         let text = if self.focused != Some(session) {
             None
-        } else if !self.vietnamese.is_empty() {
-            Some(self.vietnamese.commit())
         } else if !self.engine.composition().is_empty() {
             Some(self.engine.take_raw())
         } else {
@@ -66,18 +64,12 @@ impl Router {
         text
     }
 
-    /// 清掉组句、展示状态、在飞的云联想与翻译评审，收起候选窗口。
+    /// 清掉组句与展示状态，收起候选窗口。
     pub(super) fn reset_composition(&mut self) {
         self.engine.break_chain();
         self.engine.clear();
-        self.vietnamese.clear();
-        self.cancel_prediction();
-        self.stop_rescoring();
         self.composed = None;
         self.grid = None;
-        self.translation = None;
-        self.pending_selection = None;
-        self.sentence = None;
         self.notice = None;
         self.highlight = 0;
         self.navigated = false;

@@ -10,7 +10,7 @@ use crate::i18n::tr;
 use crate::page_id::PageId;
 
 /// （页，行标题的文案键，图标名）。文案带参数（`{key}`）的按参数前后的字比。
-const ROWS: [(PageId, &str, &str); 89] = [
+const ROWS: [(PageId, &str, &str); 79] = [
     (PageId::Input, "input.pinyin", "keyboard"),
     (PageId::Input, "input.zero_initial_abbreviation", "abc"),
     (PageId::Input, "input.hold_selections", "pages"),
@@ -37,7 +37,6 @@ const ROWS: [(PageId, &str, &str); 89] = [
     (PageId::Candidates, "candidates.local_model", "flask"),
     (PageId::Candidates, "candidates.english_in_chinese", "abc"),
     (PageId::Language, "language.english_mode", "lang"),
-    (PageId::Language, "language.double_shift_input", "keyboard"),
     (PageId::Language, "language.shift_letter", "shift"),
     (PageId::Language, "language.chinese_punctuation", "quote"),
     (PageId::Language, "language.english_punctuation", "abc"),
@@ -80,7 +79,6 @@ const ROWS: [(PageId, &str, &str); 89] = [
     (PageId::Shortcuts, "shortcut.predict", "cloud"),
     (PageId::Shortcuts, "shortcut.pronounce", "speaker"),
     (PageId::Shortcuts, "shortcut.pick_char", "text"),
-    (PageId::Shortcuts, "shortcut.translate_panel", "omega"),
     (PageId::Shortcuts, "shortcuts.single_chars", "text"),
     (PageId::Shortcuts, "shortcuts.next_word", "right"),
     (PageId::Shortcuts, "shortcuts.syllable_jump", "right"),
@@ -89,28 +87,12 @@ const ROWS: [(PageId, &str, &str); 89] = [
     (PageId::Phrases, "phrases.new_phrase", "plus"),
     (PageId::Phrases, "phrases.transfer", "download"),
     (PageId::Phrases, "phrases.system_replacements", "text"),
-    (PageId::Cloud, "cloud.enabled", "cloud"),
-    (PageId::Cloud, "cloud.base_url", "link"),
-    (PageId::Cloud, "cloud.model", "sparkle"),
-    (PageId::Cloud, "cloud.api_key", "lock"),
-    (PageId::Cloud, "cloud.connection", "refresh"),
     (PageId::Advanced, "advanced.config_file", "doc"),
     (PageId::Advanced, "advanced.transfer", "download"),
     (PageId::Advanced, "advanced.verbose_log", "log"),
     (PageId::Advanced, "advanced.log_files", "folder"),
     (PageId::Advanced, "advanced.input_log", "clock"),
     (PageId::Advanced, "advanced.clear_input_log", "trash"),
-    (
-        PageId::Experimental,
-        "experimental.clipboard_enabled",
-        "pages",
-    ),
-    (PageId::Experimental, "experimental.clipboard_sync", "sync"),
-    (
-        PageId::Experimental,
-        "experimental.clipboard_history",
-        "trash",
-    ),
     (PageId::About, "about.auto_check", "refresh"),
     (PageId::About, "about.channel", "flask"),
     (PageId::About, "about.check_update", "download"),

@@ -19,7 +19,6 @@ mod shot;
 mod tuning;
 mod userwords;
 mod wordlist;
-mod zhiyi;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -34,14 +33,10 @@ use qingjian_learning::FrequencyLearner;
 use qingjian_lm::{LanguageModelFiles, TrigramModel};
 use qingjian_platform::pronunciations::{ENGLISH_PRONUNCIATIONS_FILE, load_english_pronunciations};
 use qingjian_platform::{Config, Scheme, code_schemes, shuangpin_schemes};
-use qingjian_predict::CloudPredictor;
 use qingjian_translate::Glossary;
 
 use crate::args::Args;
 use crate::error::CliError;
-
-/// 知意用几个线程，与 Windows Server 一致。
-const ZHIYI_THREADS: usize = 2;
 
 fn main() {
     if let Err(error) = run() {
@@ -51,7 +46,6 @@ fn main() {
 }
 
 fn run() -> Result<(), CliError> {
-    dotenvy::dotenv().ok();
     let args = Args::parse();
     let _log_guard = logging::init()?;
 
@@ -70,7 +64,6 @@ fn run() -> Result<(), CliError> {
             &mut engine,
             input,
             args.cold_output.as_deref().expect("required by clap"),
-            args.cold_model.as_deref(),
         )?;
         return Ok(());
     }
@@ -107,80 +100,22 @@ fn run() -> Result<(), CliError> {
         // （`build_engine` 那份的所有权已经交给引擎了）
         let code = args.code.as_deref().map(load_code_scheme).transpose()?;
         let shuangpin = load_shuangpin_scheme(&args)?;
-        let mut reranker = args
-            .zhiyi
-            .as_deref()
-            .map(|dir| {
-                zhiyi::Reranker::load(
-                    dir,
-                    args.zhiyi_top,
-                    (args.zhiyi_lm_weight, args.zhiyi_rank_weight),
-                )
-            })
-            .transpose()?;
-        let report = replay::run(
-            &mut engine,
-            path,
-            args.misses,
-            code,
-            shuangpin,
-            reranker.as_mut(),
-        )?;
-        print!("{report}");
-        if let Some(reranker) = &reranker {
-            println!("{}", reranker.summary());
-        }
-        return Ok(());
-    }
-    if let Some(model) = &args.eval_generate {
-        let report = eval::generate::run(
-            &engine,
-            &args.eval_text,
-            model,
-            args.eval_details.as_deref(),
-        )?;
+        let report = replay::run(&mut engine, path, args.misses, code, shuangpin)?;
         print!("{report}");
         return Ok(());
     }
     if !args.eval_text.is_empty() {
-        let mut reranker = args
-            .zhiyi
-            .as_deref()
-            .map(|dir| {
-                zhiyi::Reranker::load(
-                    dir,
-                    args.zhiyi_top,
-                    (args.zhiyi_lm_weight, args.zhiyi_rank_weight),
-                )
-            })
-            .transpose()?;
         let report = eval::run(
             &mut engine,
             &args.eval_text,
             args.eval_save.as_deref(),
             args.misses,
             args.eval_details.as_deref(),
-            reranker.as_mut(),
         )?;
         print!("{report}");
-        if let Some(reranker) = &reranker {
-            println!("{}", reranker.summary());
-        }
         return Ok(());
     }
     if let Some(out) = &args.png {
-        // 出图走输入法的查询路径：知意与 macOS 壳一样接在引擎的选词重排上（回放与评测另用 `zhiyi::Reranker`）
-        if let Some(dir) = &args.zhiyi {
-            let started = Instant::now();
-            let scorer = qingjian_neural::zhiyi::ChoiceScorer::load(dir)?;
-            engine.set_choice_model(Some(Arc::new(scorer)));
-            engine.set_choice_tier(args.zhiyi_tier.choice_tier());
-            tracing::info!(
-                load_ms = started.elapsed().as_millis(),
-                tier = args.zhiyi_tier.key(),
-                "zhiyi choice model attached"
-            );
-        }
         let options = shot::Options {
             out,
             layout: if args.png_layout == "horizontal" {
@@ -353,60 +288,6 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
         );
         engine = engine.with_emoji(table);
     }
-    if let Some(dir) = &args.neural {
-        let started = Instant::now();
-        let scorer = qingjian_neural::CharScorer::load(dir)?;
-        // 与产品端一致：字表里有 <sep> 的是 P2C 模型，按按键打分；没有的是字级模型，按前文打分
-        let p2c = scorer.vocab().sep().is_some();
-        let scorer: Box<dyn qingjian_core::sentence::SentenceScorer> = if p2c {
-            Box::new(qingjian_neural::P2cScorer(scorer))
-        } else {
-            Box::new(scorer)
-        };
-        tracing::info!(
-            load_ms = started.elapsed().as_millis(),
-            weight = args.neural_weight.unwrap_or(qingjian_core::NEURAL_WEIGHT),
-            kind = if p2c { "P2C" } else { "char" },
-            "neural rescoring enabled"
-        );
-        engine = if args.neural_async {
-            engine.with_async_sentence_scorer(
-                scorer,
-                args.neural_weight,
-                args.neural_margin,
-                args.neural_context,
-            )
-        } else {
-            engine.with_sentence_scorer(
-                scorer,
-                args.neural_weight,
-                args.neural_margin,
-                args.neural_context,
-            )
-        };
-    }
-    if let Some(dir) = &args.zhiyi_model {
-        let started = Instant::now();
-        let scorer = qingjian_neural::zhiyi::ChoiceScorer::load(dir)?;
-        engine.set_choice_model(Some(Arc::new(scorer)));
-        engine.set_choice_tier(args.zhiyi_tier.choice_tier());
-        tracing::info!(
-            load_ms = started.elapsed().as_millis(),
-            tier = args.zhiyi_tier.key(),
-            "zhiyi model enabled"
-        );
-    }
-    if let (Some(dir), Some(runtime)) = (&args.zhiyi_onnx, &args.onnx_runtime) {
-        let started = Instant::now();
-        let scorer = qingjian_neural::zhiyi::ChoiceScorer::load_onnx(dir, runtime, ZHIYI_THREADS)?;
-        engine.set_choice_model(Some(Arc::new(scorer)));
-        engine.set_choice_tier(args.zhiyi_tier.choice_tier());
-        tracing::info!(
-            load_ms = started.elapsed().as_millis(),
-            tier = args.zhiyi_tier.key(),
-            "zhiyi reranking enabled"
-        );
-    }
     let generated = Path::new("data/generated");
     if let Some(path) = &args.ngram {
         let started = Instant::now();
@@ -435,35 +316,15 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
         engine.set_phrase_model(Some(Arc::clone(&model) as _));
         engine = engine.with_language_model(Box::new(model));
     }
-    if let Some(path) = &args.eval_p2c {
-        let scorer = qingjian_neural::CharScorer::load(path)?;
-        if scorer.vocab().sep().is_none() {
-            return Err(qingjian_neural::NeuralError::Corrupt(
-                "Hanzhang Tongbian model requires a <sep> token in its vocabulary",
-            )
-            .into());
-        }
-        engine = engine.with_sentence_scorer(
-            Box::new(eval::p2c::P2cScorer(scorer)),
-            args.neural_weight,
-            args.neural_margin,
-            None,
-        );
-    }
     let config_path = args
         .config
         .clone()
         .unwrap_or_else(args::default_config_file);
     let mut config = if args.eval_cold.is_some() {
-        let mut isolated = Config::default();
-        isolated.predict.enabled = false;
-        isolated
+        Config::default()
     } else {
         Config::load(&config_path)?
     };
-    if args.predict {
-        config.predict.enabled = true;
-    }
     if !args.fuzzy.is_empty() {
         let mut rules = FuzzyRules::default();
         for name in &args.fuzzy {
@@ -554,10 +415,6 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
         engine.set_aux_codes(tables);
         // CLI 没有配置开关：给了码表即开辅码（缺省关），replay 统计不哑
         engine.set_aux_enabled(true);
-    }
-    if config.predict.enabled {
-        let predictor = CloudPredictor::new(&config.predict)?;
-        engine = engine.with_predictor(Box::new(predictor));
     }
     Ok(engine)
 }

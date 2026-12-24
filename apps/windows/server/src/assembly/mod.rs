@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use qingjian_core::{EmojiTable, Engine, Language};
 use qingjian_dictionary::{Dictionary, WordList};
-use qingjian_learning::{FrequencyLearner, InputLog, PanelUsage, UsageStats, VocabularyBook};
+use qingjian_learning::{FrequencyLearner, InputLog, PanelUsage, VocabularyBook};
 use qingjian_platform::code_tables::AuxCodeSources;
 use qingjian_platform::pronunciations::load_english_pronunciations;
 use qingjian_platform::{Config, UserDirs, extra_dictionaries};
@@ -19,9 +19,6 @@ use crate::error::ServerError;
 
 pub use self::language_model::LanguageModelFiles;
 pub use self::spec::AssemblySpec;
-
-/// 旧版随知意下载的外部三元模型目录名：随包已内置含章·章句三元模型，启动时清理残留。
-const LEGACY_ZHIYI_NGRAM_DIR: &str = "zhiyi-ngram";
 
 pub fn assemble(spec: &AssemblySpec) -> Result<Engine, ServerError> {
     let started = Instant::now();
@@ -47,7 +44,6 @@ pub fn assemble(spec: &AssemblySpec) -> Result<Engine, ServerError> {
     if let Some(user) = &spec.user {
         let records = user.records();
         engine = engine
-            .with_usage_meter(Box::new(UsageStats::open(&records)))
             .with_panel_history(Box::new(PanelUsage::open(&records)))
             .with_vocabulary_tracker(Box::new(VocabularyBook::open(
                 records.join("user-vocab.tsv"),
@@ -105,25 +101,8 @@ pub fn assemble(spec: &AssemblySpec) -> Result<Engine, ServerError> {
         );
         engine.set_phrase_model(Some(Arc::clone(&model) as _));
         engine = engine.with_language_model(Box::new(model));
-        if let Some(user) = &spec.user {
-            cleanup_legacy_zhiyi_ngram(&user.models());
-        }
     }
     Ok(engine)
-}
-
-/// 随包已切换为含章·章句三元模型，清理旧版本遗留在 `downloads\models\zhiyi-ngram\` 下的外部 `zh.ngram` 及缓存。
-fn cleanup_legacy_zhiyi_ngram(models: &Path) {
-    let dir = models.join(LEGACY_ZHIYI_NGRAM_DIR);
-    if !dir.exists() {
-        return;
-    }
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => tracing::info!(path = %dir.display(), "removed legacy zhiyi-ngram directory"),
-        Err(error) => {
-            tracing::warn!(path = %dir.display(), %error, "failed to remove legacy zhiyi-ngram directory");
-        }
-    }
 }
 
 /// 读不了就退回只在内存里学，不拿空表覆盖用户文件。
@@ -236,26 +215,4 @@ fn load_emoji(paths: &[std::path::PathBuf]) -> Option<EmojiTable> {
     merged
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    #[test]
-    fn cleanup_legacy_zhiyi_ngram_removes_stale_directory() {
-        let root = std::env::temp_dir().join(format!(
-            "qingjian-legacy-zhiyi-ngram-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&root);
-        let legacy = root.join(LEGACY_ZHIYI_NGRAM_DIR);
-        std::fs::create_dir_all(&legacy).unwrap();
-        std::fs::write(legacy.join("zh.ngram"), b"stale").unwrap();
-        std::fs::write(legacy.join("zh.words.qj"), b"cache").unwrap();
-
-        cleanup_legacy_zhiyi_ngram(&root);
-        assert!(!legacy.exists());
-        // 不存在时再次调用安全返回
-        cleanup_legacy_zhiyi_ngram(&root);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-}

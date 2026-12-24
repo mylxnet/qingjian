@@ -162,14 +162,12 @@ fn code_candidates_get_translations_like_pinyin_ones() {
 }
 
 #[test]
-fn code_commits_still_feed_translations_vocabulary_and_usage() {
-    // 形码换的是「怎么按键出候选」，不是「上屏之后算什么」：释义标注、生词判定、词汇记录与输入统计
+fn code_commits_still_feed_translations_and_vocabulary() {
+    // 形码换的是「怎么按键出候选」，不是「上屏之后算什么」：释义标注、生词判定与词汇记录
     // 都按上屏的词工作，与方案无关。这条用例把这句话钉住。
-    let usage = Arc::new(Mutex::new(Vec::new()));
     let vocabulary = Arc::new(Mutex::new(VocabularyCounts::default()));
     let mut engine = wubi()
         .with_translator(Box::new(FixedTranslator))
-        .with_usage_meter(Box::new(MemoryMeter(usage.clone())))
         .with_vocabulary_tracker(Box::new(MemoryVocabulary(vocabulary.clone())));
 
     engine.set_input("gant");
@@ -183,10 +181,6 @@ fn code_commits_still_feed_translations_vocabulary_and_usage() {
     assert!(sense.fresh);
 
     engine.commit(&kaifa);
-    // 输入统计：一个中文词、两个汉字（形码一次上屏就是一个词）
-    let usage = usage.lock().unwrap();
-    assert_eq!(usage.len(), 1);
-    assert_eq!((usage[0].words, usage[0].hanzi), (1, 2));
     // 词汇记录：上屏带译词的中文候选，那条译词记「上屏过」；没按修饰键打出来过，不是「用过」
     let counts = vocabulary.lock().unwrap();
     let entry = counts

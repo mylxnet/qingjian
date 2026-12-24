@@ -35,72 +35,6 @@ pub(super) fn router(size: usize) -> Router {
     router
 }
 
-#[test]
-fn vietnamese_mode_composes_with_conversion_and_raw_candidates() {
-    let mut router = router(9);
-    let session = SessionId(1);
-    let modifiers = KeyModifiers {
-        vietnamese_mode: true,
-        ..KeyModifiers::default()
-    };
-    for c in "tieengs".chars() {
-        let message = router.handle(ClientMessage::Key {
-            session,
-            event: KeyEvent::new(c.to_ascii_uppercase() as u32, Some(c), modifiers),
-        });
-        let Some(ServerMessage::KeyResult { frame, commit, .. }) = message else {
-            panic!("expected key result");
-        };
-        assert!(commit.is_none());
-        assert!(!frame.candidates.items.is_empty());
-    }
-    assert_eq!(
-        router
-            .current_frame()
-            .preedit
-            .iter()
-            .map(|segment| segment.text.as_str())
-            .collect::<String>(),
-        "tiếng"
-    );
-    assert_eq!(
-        router
-            .current_frame()
-            .candidates
-            .items
-            .iter()
-            .map(|candidate| candidate.text.as_str())
-            .collect::<Vec<_>>(),
-        vec!["tiếng", "tieengs"]
-    );
-    let message = router.handle(ClientMessage::Key {
-        session,
-        event: KeyEvent::new(0x20, Some(' '), modifiers),
-    });
-    let Some(ServerMessage::KeyResult { commit, frame, .. }) = message else {
-        panic!("expected key result");
-    };
-    assert!(commit.is_none());
-    assert_eq!(
-        frame
-            .preedit
-            .iter()
-            .map(|segment| segment.text.as_str())
-            .collect::<String>(),
-        "tiếng "
-    );
-    assert!(frame.candidates.items.is_empty());
-
-    let message = router.handle(ClientMessage::Key {
-        session,
-        event: KeyEvent::new(0x0D, Some('\r'), modifiers),
-    });
-    let Some(ServerMessage::KeyResult { commit, frame, .. }) = message else {
-        panic!("expected key result");
-    };
-    assert_eq!(commit.as_deref(), Some("tiếng "));
-    assert!(frame.is_empty());
-}
 pub(super) fn key(
     router: &mut Router,
     code: u32,
@@ -187,12 +121,13 @@ fn wheel_and_page_arrows_turn_pages_like_page_keys() {
 }
 
 #[test]
-fn shift_tab_precedes_prediction_and_english_commit() {
+fn shift_tab_pages_back_and_tab_pages_forward() {
     let mut router = router(1);
     let normal = KeyModifiers::default();
     compose(&mut router, "qq", normal);
-    router.sentence = Some("可控补全".into());
-    let result = key(
+    let forward = key(&mut router, 9, None, normal);
+    assert_eq!(forward.0, KeyOutcome::Consumed);
+    let back = key(
         &mut router,
         9,
         None,
@@ -201,12 +136,10 @@ fn shift_tab_precedes_prediction_and_english_commit() {
             ..normal
         },
     );
-    assert_eq!(result.1, None);
-    assert_eq!(router.sentence.as_deref(), Some("可控补全"));
-    assert_eq!(
-        key(&mut router, 9, None, normal).1.as_deref(),
-        Some("可控补全")
-    );
+    assert_eq!(back.0, KeyOutcome::Consumed);
+    assert_eq!(back.1, None);
+    // 清掉拼音再切英文模式
+    key(&mut router, 0x1B, None, normal);
     let english = KeyModifiers {
         english_mode: true,
         ..normal

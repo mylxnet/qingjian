@@ -1,12 +1,8 @@
 //! 输入框的编号：编辑状态按它存在 `Settings::fields` 里。
 
-/// 输入框：云服务页的三个，中英文页的保持半角符号，输入页的自定义模糊音，短语编辑卡片里的三个，生词本页的搜索框。
+/// 输入框：中英文页的保持半角符号，输入页的自定义模糊音，短语编辑卡片里的三个，生词本页的搜索框，词库页的屏蔽词。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FieldId {
-    BaseUrl,
-    Model,
-    ApiKey,
-
     /// 中英文页「保持半角的符号」（`[general] half_width_symbols`）。
     HalfWidthSymbols,
 
@@ -24,21 +20,15 @@ pub enum FieldId {
 
 impl FieldId {
     /// 存进配置的那几个（短语的几个随卡片一起存）。
-    pub const ALL: [Self; 6] = [
-        Self::BaseUrl,
-        Self::Model,
-        Self::ApiKey,
+    pub const ALL: [Self; 3] = [
         Self::HalfWidthSymbols,
         Self::FuzzyCustom,
         Self::BlockedWord,
     ];
 
-    /// 配置文件里的键（[`Self::HalfWidthSymbols`] 在 `[general]`，[`Self::FuzzyCustom`] 在 `[fuzzy]`，其余在 `[predict]`）。
+    /// 配置文件里的键（[`Self::HalfWidthSymbols`] 在 `[general]`，[`Self::FuzzyCustom`] 在 `[fuzzy]`）。
     pub fn key(self) -> &'static str {
         match self {
-            Self::BaseUrl => "base_url",
-            Self::Model => "model",
-            Self::ApiKey => "api_key",
             Self::HalfWidthSymbols => "half_width_symbols",
             Self::FuzzyCustom => "custom",
             Self::PhraseCode => "code",

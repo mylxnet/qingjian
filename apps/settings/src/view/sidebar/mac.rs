@@ -1,5 +1,5 @@
 //! macOS 系统设置的侧栏：浮起的圆角面板（红绿灯在它上面），搜索框，各页一行（22 点的彩色圆角方块加白色线条图标），
-//! 分三段再加最后的「关于」，最下面是界面语言。系统毛玻璃要平台壳配合，这里先画成纯色。
+//! 分三段再加最后的「关于」。系统毛玻璃要平台壳配合，这里先画成纯色。
 
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use bamboo_slip::taffy::{
 };
 use bamboo_slip::{BoxPaint, Color, Fill, RenderError, ScrollArea, Ui, Visual};
 
-use super::{language, logo, navigation, results, search_field};
+use super::{logo, navigation, results, search_field};
 use crate::message::Message;
 use crate::page_id::PageId;
 use crate::view::Page;
@@ -35,11 +35,9 @@ const SECTIONS: [&[PageId]; 4] = [
     &[
         PageId::Phrases,
         PageId::Dictionaries,
-        PageId::Cloud,
-        PageId::Stats,
         PageId::Vocabulary,
     ],
-    &[PageId::Advanced, PageId::Experimental],
+    &[PageId::Advanced],
     &[PageId::About],
 ];
 
@@ -75,7 +73,6 @@ pub fn sidebar(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError>
         ..Style::default()
     })
     .build(ui, &page.theme, "sidebar", list)?;
-    let language = language(ui, page)?;
     let side = LengthPercentage::length(page.px(10.0));
     let margin = LengthPercentageAuto::length(page.px(MARGIN));
     ui.scene().node(
@@ -110,7 +107,7 @@ pub fn sidebar(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError>
             border: Some((page.px(0.5).max(1.0), page.theme.colors.line)),
             radius: page.px(18.0),
         }),
-        &[search, list, language],
+        &[search, list],
     )
 }
 
@@ -194,10 +191,7 @@ fn tint(id: PageId) -> Color {
         PageId::Shortcuts | PageId::Advanced => Color::rgb(0x6E, 0x77, 0x87),
         PageId::Phrases => Color::rgb(0xF7, 0x6B, 0x15),
         PageId::Dictionaries => Color::rgb(0xA0, 0x52, 0x2D),
-        PageId::Cloud => Color::rgb(0x00, 0x91, 0xFF),
-        PageId::Stats => Color::rgb(0xE5, 0x48, 0x4D),
         PageId::Vocabulary => Color::rgb(0x8E, 0x4E, 0xC6),
-        PageId::Experimental => Color::rgb(0x12, 0xA5, 0x94),
         PageId::About => Color::rgb(0x33, 0x6F, 0x33),
     }
 }

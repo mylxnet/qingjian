@@ -200,22 +200,4 @@ fn generated_translation_keeps_optional_part_of_speech_and_existing_senses() {
     assert!(!e.set_generated_candidate_translation(&candidate, "  "));
 }
 
-#[test]
-fn model_translation_targets_the_current_learning_language() {
-    let submitted = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let predictor = EchoPredictor {
-        submitted: submitted.clone(),
-        replies: Vec::new(),
-        sentence: false,
-    };
-    let mut e = engine()
-        .with_translator(Box::new(LearningTranslator::default()))
-        .with_predictor(Box::new(predictor));
 
-    e.request_candidate_translation("开发").unwrap();
-    let requests = submitted.borrow();
-    let request = requests.last().unwrap();
-    assert_eq!(request.kind, PredictionKind::CandidateTranslation);
-    assert_eq!(request.text, "开发");
-    assert_eq!(request.target_language, "en");
-}

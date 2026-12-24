@@ -16,8 +16,6 @@ mod converting;
 mod diagnosing;
 mod direct_aux;
 mod english_mix;
-mod fusing;
-mod generating;
 mod lookup;
 mod modes;
 mod nine_key;
@@ -149,7 +147,7 @@ impl Engine {
                 .candidates
                 .items
                 .iter()
-                .find(|c| matches!(c.kind, CandidateKind::Sentence | CandidateKind::Generated))
+                .find(|c| matches!(c.kind, CandidateKind::Sentence))
                 .map(|c| c.text.clone()),
             rescored: self.last_rescored.get(),
             choice: self.last_choice.get(),

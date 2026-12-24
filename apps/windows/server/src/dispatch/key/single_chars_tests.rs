@@ -78,7 +78,9 @@ fn disabled_or_clashing_single_chars_key_goes_to_the_app() {
     );
 
     let mut config = qingjian_platform::Config::default();
-    config.shortcut.single_chars = Some(config.shortcut.predict);
+    let clash: qingjian_platform::KeyCombo = "ctrl+shift+q".parse().unwrap();
+    config.shortcut.toggle_punctuation = Some(clash);
+    config.shortcut.single_chars = Some(clash);
     assert!(RouterConfig::from(&config).single_chars.is_none());
     let (first, _) = config.shortcut.translation_keys();
     config.shortcut.single_chars = Some(KeyCombo {

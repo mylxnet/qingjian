@@ -22,10 +22,6 @@ pub enum Popup {
     AuxMode,
     /// 用哪一套辅码。
     AuxScheme,
-    /// 设置程序与候选窗的界面语言。
-    UiLanguage,
-    /// 连按两次 Shift 切换到的第三输入法。
-    ThirdInput,
     /// 导入的词库、码表那一行的「…」：第几本（[`crate::library::Library::imported`] 里的序号）的导出、移除。
     Entry(Kind, usize),
     /// 照 Windows 设置画时几选一的设置行用下拉框（不用分段），按它的本地名区分；菜单建行时当场建。

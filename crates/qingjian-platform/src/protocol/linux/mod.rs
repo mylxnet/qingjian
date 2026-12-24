@@ -11,7 +11,6 @@ mod identity;
 mod request;
 #[cfg(target_os = "linux")]
 mod socket;
-mod surrounding;
 
 pub use capabilities::Capabilities;
 pub use display::DisplayAcknowledged;
@@ -20,7 +19,6 @@ pub use identity::DisplayIdentity;
 pub use request::LinuxRequest;
 #[cfg(target_os = "linux")]
 pub use socket::socket_path;
-pub use surrounding::AppSurrounding;
 
 /// Linux 面板扩展的版本，前端在 `LinuxHello` 里带上，对不上 Server 直接断开。
 /// 与 [`super::PROTOCOL_VERSION`] 各自独立：那个管 Windows 那套消息，这个管 Linux 这几种事件。

@@ -16,7 +16,6 @@ impl Router {
     /// 这一帧的键位提示；不该画时为 `None`。组句结束（缓冲区空了）时清掉「卡住时显示」的状态。
     pub(super) fn key_hint_view(&mut self) -> Option<KeyHintView> {
         let composing = self.config.key_hint != KeyHintMode::Off
-            && self.translation.is_none()
             && !self.engine.composition().is_empty();
         let chart = composing.then(|| self.engine.root_chart()).flatten();
         let hint = (composing && chart.is_none())

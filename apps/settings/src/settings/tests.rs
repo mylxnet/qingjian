@@ -1,6 +1,6 @@
 //! 设置程序启动：配置文件写坏了也要打得开，下线的取值改写成现在的。
 
-use qingjian_platform::{Config, LocalModel};
+use qingjian_platform::Config;
 
 use super::Settings;
 
@@ -27,20 +27,6 @@ fn a_broken_config_still_opens_with_defaults() {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "{name}");
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
-}
-
-#[test]
-fn retired_zhiwei_is_rewritten_on_start() {
-    let path = temp_config("zhiwei", "[model]\nenabled = true\nname = \"zhiwei\"\n");
-    let settings = Settings::load(path.clone());
-    assert!(settings.config_error.is_none());
-    assert_eq!(settings.config.model.name, LocalModel::Tongbian);
-    assert!(
-        std::fs::read_to_string(&path)
-            .unwrap()
-            .contains("name = \"tongbian\"")
-    );
-    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 
 #[test]

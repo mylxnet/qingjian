@@ -15,13 +15,9 @@ impl Settings {
         self
     }
 
-    /// 输入框换回配置里的值（密钥框总是空的，不显示已存的密钥）。
+    /// 输入框换回配置里的值。
     pub(super) fn reset_field(&mut self, id: FieldId) {
-        let predict = &self.config.predict;
         let value = match id {
-            FieldId::BaseUrl => predict.base_url.clone(),
-            FieldId::Model => predict.model.clone(),
-            FieldId::ApiKey => String::new(),
             FieldId::HalfWidthSymbols => self.config.general.half_width_symbols.clone(),
             FieldId::FuzzyCustom => self.config.fuzzy.custom.join(" "),
             FieldId::VocabularySearch => String::new(),
@@ -42,15 +38,6 @@ impl Settings {
             return;
         };
         match id {
-            FieldId::BaseUrl | FieldId::Model => {
-                let current = match id {
-                    FieldId::BaseUrl => &self.config.predict.base_url,
-                    _ => &self.config.predict.model,
-                };
-                if !text.is_empty() && text != *current {
-                    self.write("predict", id.key(), text);
-                }
-            }
             // 只留会转全角的标点，存下来的就是生效的
             FieldId::HalfWidthSymbols => {
                 let mut symbols = String::new();
@@ -70,16 +57,6 @@ impl Settings {
             | FieldId::PhraseWeight
             | FieldId::PhraseText
             | FieldId::VocabularySearch => return,
-            FieldId::ApiKey if text.is_empty() => {}
-            // 密码框看不见内容，粘贴多了（带上了终端提示符、命令）用户发现不了
-            FieldId::ApiKey if text.chars().any(|c| !c.is_ascii_graphic()) => {
-                self.notice = Some(("cloud", tr("cloud.bad_key").to_owned()));
-            }
-            FieldId::ApiKey => {
-                qingjian_platform::logs::secrets::register(&text);
-                self.write("predict", id.key(), text);
-                self.notice = Some(("cloud", tr("cloud.key_saved").to_owned()));
-            }
         }
         self.reset_field(id);
     }

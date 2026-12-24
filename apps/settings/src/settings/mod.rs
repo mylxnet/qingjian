@@ -2,7 +2,6 @@
 //! 结构体与构造在这里，各职责的 `impl` 在子模块。
 
 mod app;
-mod clipboard;
 mod config;
 mod fields;
 mod library;
@@ -23,18 +22,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use bamboo_slip::{FamilyId, Key, ParentWindow, SvgImage, TextEdit, Waker};
-use qingjian_download::Downloads;
-use qingjian_download::dicts::DictIndex;
 use qingjian_platform::{Appearance, Config};
 use qingjian_render::{TextSizes, Theme, ThemeLibrary};
 
-use crate::jobs::cloud_test::CloudTest;
-use crate::jobs::dict_index::Shelf;
-use crate::jobs::download::{cache_dir, downloads_dir};
 use crate::jobs::export::ExportJob;
 use crate::jobs::import::ImportJob;
-use crate::jobs::model_index::ModelIndex;
-use crate::jobs::restore::Restore;
 use crate::jobs::update_check::UpdateCheck;
 use crate::library::Library;
 use crate::message::{FieldId, Popup, SizeKind};
@@ -42,7 +34,6 @@ use crate::page_id::PageId;
 use crate::phrase_editor::PhraseEditor;
 use crate::search::Search;
 use crate::shortcut::Shortcut;
-use crate::stats::Stats;
 use crate::system::action::Action;
 use crate::system::paths;
 use crate::view::previews::Previews;
@@ -96,8 +87,6 @@ pub struct Settings {
     /// 输入框的编辑状态；回车或离开时才存进配置。
     pub fields: HashMap<FieldId, TextEdit>,
 
-    pub cloud_test: CloudTest,
-
     pub update: UpdateCheck,
 
     /// 正在录的快捷键。
@@ -110,38 +99,8 @@ pub struct Settings {
 
     pub export: ExportJob,
 
-    /// 正在下的模型或词库，一次一个。
-    pub download: Downloads,
-
-    /// 「词库」页从词库仓库取的可下载清单。
-    pub dict_index: DictIndex,
-
-    /// 「实验功能」从模型仓库取的模型清单。
-    pub model_index: ModelIndex,
-
-    /// 从老版本升上来时要补下的词库，依次下。
-    pub restore: Restore,
-
-    /// 「可下载的」那一节选着的标签。
-    pub dict_shelf: Shelf,
-
-    /// 点过一次「删除」、等再点一次确认的下载词库（id）；点了别的就作废。
-    pub dict_remove_armed: Option<String>,
-
-    /// 点过一次「删除」、等再点一次确认的模型（id）；点了别的就作废。
-    pub remove_armed: Option<String>,
-
-    /// Windows 原地更新正开着的模型时先临时关掉让后台释放 mmap 句柄，更新取消或失败时再恢复。
-    pub(super) paused_for_update: Option<String>,
-
     /// 开着的短语编辑卡片。
     pub phrase: Option<PhraseEditor>,
-
-    /// 统计页的数，进统计页时读。
-    pub stats: Option<Stats>,
-
-    /// 统计页在「云服务」层。
-    pub stats_cloud: bool,
 
     /// 生词本页的词，进页时读；学习语言关着为 `None`。
     pub vocabulary: Option<Vocabulary>,
@@ -186,14 +145,6 @@ impl Settings {
     }
 
     pub fn load(path: PathBuf) -> Self {
-        // macOS 偏好设置以前把密钥写在配置同目录的 .env 里，读进环境才知道密钥设没设、测试连接也用得上
-        let _ = dotenvy::from_path(path.with_file_name(".env"));
-        // 下线的取值（含章·知微）改写成现在的；只由设置程序做，输入法进程只读配置
-        match Config::rewrite_retired_values(&path) {
-            Ok(true) => tracing::info!("配置里已下线的取值改写成现在的"),
-            Ok(false) => {}
-            Err(error) => tracing::warn!(%error, "改写配置里已下线的取值失败，照旧读"),
-        }
         // 配置写坏了也要能打开设置：按缺省值显示、每页顶上提示，不然用户连改回来的地方都没有
         let (config, config_error) = match Config::load(&path) {
             Ok(config) => (config, None),
@@ -227,23 +178,12 @@ impl Settings {
             sources_open: false,
             expanded: Vec::new(),
             fields: HashMap::new(),
-            cloud_test: CloudTest::default(),
             update: UpdateCheck::load(),
             recording: None,
             library: Library::scan(),
             import: ImportJob::default(),
             export: ExportJob::default(),
-            download: Downloads::new(downloads_dir()),
-            dict_index: DictIndex::new(cache_dir()),
-            model_index: ModelIndex::new(cache_dir()),
-            restore: Restore::default(),
-            dict_shelf: Shelf::default(),
-            dict_remove_armed: None,
-            remove_armed: None,
-            paused_for_update: None,
             phrase: None,
-            stats: None,
-            stats_cloud: false,
             vocabulary: None,
             waker: None,
             window: None,

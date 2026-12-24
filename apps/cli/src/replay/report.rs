@@ -19,7 +19,7 @@ pub struct Report {
     /// 快捷候选与 emoji。
     pub other: Tally,
 
-    /// 不评的来源（云端词、云端整句、原样上屏、译词）各自的条数。
+    /// 不评的来源（原样上屏、译词、联想词）各自的条数。
     pub skipped: Vec<(InputSource, usize)>,
 
     /// 撤销条数。
@@ -32,13 +32,6 @@ pub struct Report {
     pub sessions: usize,
     pub breaks: usize,
     pub passthrough_chars: usize,
-
-    /// 云端联想展示了几次、其中紧接着被接受（上屏来源是云端词 / 云端整句）几次。
-    pub predictions: usize,
-    pub predictions_accepted: usize,
-
-    /// 上一条是联想、还没等到接下来的上屏。
-    pub prediction_pending: bool,
 
     /// 辅码态选词的条数，以及其中「同样的拼音、纯拼音输入下已排在首选」的条数。
     pub aux_total: usize,
@@ -63,11 +56,8 @@ impl Report {
             InputSource::English => Some(&mut self.english),
             InputSource::Shortcut | InputSource::Emoji => Some(&mut self.other),
             InputSource::Custom
-            | InputSource::Cloud
-            | InputSource::CloudSentence
             | InputSource::Raw
             | InputSource::Translation
-            | InputSource::Voice
             | InputSource::FollowUp => None,
         }
     }
@@ -164,15 +154,6 @@ impl fmt::Display for Report {
         }
         if self.retypes > 0 {
             writeln!(f, "退格重打 {} 次", self.retypes)?;
-        }
-        if self.predictions > 0 {
-            writeln!(
-                f,
-                "云端联想展示 {} 次，紧接着被接受 {} 次（{}）",
-                self.predictions,
-                self.predictions_accepted,
-                percent(self.predictions_accepted, self.predictions)
-            )?;
         }
         if self.sessions + self.breaks + self.passthrough_chars > 0 {
             writeln!(

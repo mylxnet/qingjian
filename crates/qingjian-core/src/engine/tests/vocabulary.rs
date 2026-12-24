@@ -93,38 +93,11 @@ fn private_input_leaves_no_example() {
     assert!(examples.lock().unwrap().is_empty());
 }
 
-/// 记下要翻的整段，翻译结果由测试塞进去。
-#[derive(Default)]
-struct PhraseFiller {
-    asked: Arc<Mutex<Vec<String>>>,
-
-    done: Arc<Mutex<Vec<Encounter>>>,
-}
-
-impl GlossFiller for PhraseFiller {
-    fn request(&mut self, _language: Language, _word: &str) {}
-
-    fn poll(&mut self) -> Vec<FilledGloss> {
-        Vec::new()
-    }
-
-    fn translate(&mut self, _language: Language, text: &str) {
-        self.asked.lock().unwrap().push(text.to_owned());
-    }
-
-    fn poll_translations(&mut self) -> Vec<Encounter> {
-        std::mem::take(&mut *self.done.lock().unwrap())
-    }
-}
-
 #[test]
-fn commits_with_a_translation_become_encounters_and_sentences_go_to_the_cloud() {
+fn commits_with_a_translation_become_encounters() {
     let encounters = Encounters::default();
-    let filler = PhraseFiller::default();
-    let (asked, done) = (filler.asked.clone(), filler.done.clone());
     let mut engine = engine()
         .with_translator(Box::new(FixedTranslator))
-        .with_gloss_filler(Box::new(filler))
         .with_vocabulary_tracker(Box::new(ExampleBook(
             Examples::default(),
             encounters.clone(),
@@ -142,34 +115,10 @@ fn commits_with_a_translation_become_encounters_and_sentences_go_to_the_cloud() 
         }]
     );
 
-    // 整句没有现成译词：交给云端翻，翻好了进相遇
-    let sentence = Candidate {
-        text: "先开发".to_owned(),
-        kind: CandidateKind::Sentence,
-        syllables: vec!["xian".to_owned(), "kai".to_owned(), "fa".to_owned()],
-        reading: None,
-        translation: None,
-        aux_code: None,
-    };
-    engine.set_input("xiankaifa");
-    engine.commit(&sentence);
-    assert_eq!(*asked.lock().unwrap(), ["先开发"]);
-    done.lock().unwrap().push(Encounter {
-        language: Language::English,
-        text: "先开发".to_owned(),
-        translation: "develop first".to_owned(),
-        reading: None,
-    });
-    engine.poll_glosses();
-    assert_eq!(encounters.lock().unwrap()[1].translation, "develop first");
-
-    // 私密输入中不记也不发
+    // 私密输入中不记
     engine.set_private(true);
     pick(&mut engine, "kaifa", "开发");
-    engine.set_input("xiankaifa");
-    engine.commit(&sentence);
-    assert_eq!(encounters.lock().unwrap().len(), 2);
-    assert_eq!(asked.lock().unwrap().len(), 1);
+    assert_eq!(encounters.lock().unwrap().len(), 1);
 }
 
 type Commits = Arc<Mutex<Vec<(Language, String, bool)>>>;

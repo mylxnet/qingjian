@@ -13,7 +13,7 @@ fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-/// 旧版本平铺的文件逐个归进分类文件夹，配置与剪贴板留在根下。
+/// 旧版本平铺的文件逐个归进分类文件夹，配置留在根下。
 #[test]
 fn flat_layout_is_sorted_into_folders() {
     let root = temp("flat");
@@ -31,9 +31,7 @@ fn flat_layout_is_sorted_into_folders() {
         "update.json",
         "themes/fluent/theme.json",
         "schemes/wubi/scheme.toml",
-        "models/hanzhang-tongbian/model.qjm",
         "glossaries/glossary-ja.qj",
-        "clipboard/history.db",
     ] {
         write(&root.join(name), name);
     }
@@ -65,7 +63,6 @@ fn flat_layout_is_sorted_into_folders() {
         ("dict-index.json", "cache/dict-index.json"),
         ("themes", "custom/themes/fluent/theme.json"),
         ("schemes", "custom/schemes/wubi/scheme.toml"),
-        ("models", "downloads/models/hanzhang-tongbian/model.qjm"),
         ("glossaries", "downloads/glossaries/glossary-ja.qj"),
         ("dicts", "downloads/dicts/domain-law.qj"),
         ("dicts", "custom/dicts/my-words.qj"),
@@ -75,7 +72,6 @@ fn flat_layout_is_sorted_into_folders() {
         assert!(root.join(new).is_file(), "{new} 没搬到");
     }
     assert!(root.join("config.toml").is_file());
-    assert!(root.join("clipboard/history.db").is_file());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -104,20 +100,15 @@ fn existing_targets_are_kept() {
 fn downloads_and_cache_go_to_local() {
     let root = temp("roaming");
     let local = temp("local");
-    write(&root.join("models/zhiyi/model.bin"), "model");
+    write(&root.join("glossaries/glossary-ja.qj"), "glossary");
     write(&root.join("update.json"), "{}");
     write(&root.join("user.tsv"), "words");
     let dirs = UserDirs::new(root.clone(), local.clone());
-    assert_eq!(dirs.clipboard(), local.join("clipboard"));
-    assert_eq!(
-        UserDirs::at(root.clone()).clipboard(),
-        root.join("clipboard")
-    );
     dirs.prepare();
-    assert!(local.join("downloads/models/zhiyi/model.bin").is_file());
+    assert!(local.join("downloads/glossaries/glossary-ja.qj").is_file());
     assert!(local.join("cache/update.json").is_file());
     assert!(root.join("learning/user.tsv").is_file());
-    assert!(!root.join("models").exists());
+    assert!(!root.join("glossaries").exists());
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&local);
 }
@@ -152,9 +143,7 @@ fn user_data_is_backed_up_once_before_moving() {
         "user-vocab.tsv",
         "update.json",
         "themes/fluent/theme.json",
-        "models/zhiyi/model.bin",
         "glossaries/glossary-ja.qj",
-        "clipboard/history.db",
     ] {
         write(&root.join(name), name);
     }
@@ -188,9 +177,7 @@ fn user_data_is_backed_up_once_before_moving() {
         "config.toml",
         "update.json",
         "dict-index.json",
-        "models",
         "glossaries",
-        "clipboard",
         "dicts/domain-law.qj",
     ] {
         assert!(!backup.join(skipped).exists(), "{skipped} 不该备份");
@@ -220,22 +207,4 @@ fn nothing_to_move_means_no_backup() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 知意的 ONNX 版从 `zhiyi-onnx/` 改到清单 id 的 `zhiyi/`；新目录已经在就两个都不动。
-#[test]
-fn zhiyi_onnx_folder_takes_the_index_id() {
-    let root = temp("zhiyi-onnx");
-    let dirs = UserDirs::at(root.clone());
-    write(&dirs.models().join("zhiyi-onnx/laya.int8g.onnx"), "onnx");
-    dirs.prepare();
-    assert!(dirs.models().join("zhiyi/laya.int8g.onnx").is_file());
-    assert!(!dirs.models().join("zhiyi-onnx").exists());
 
-    write(&dirs.models().join("zhiyi-onnx/laya.int8g.onnx"), "older");
-    dirs.prepare();
-    assert!(dirs.models().join("zhiyi-onnx/laya.int8g.onnx").is_file());
-    assert_eq!(
-        std::fs::read_to_string(dirs.models().join("zhiyi/laya.int8g.onnx")).unwrap(),
-        "onnx"
-    );
-    let _ = std::fs::remove_dir_all(&root);
-}

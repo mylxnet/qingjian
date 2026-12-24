@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use qingjian_dictionary::{Match, SyllablePattern};
 
 use super::{DIRECT_AUX_PENALTY, DirectEdge, LOCKED_FALLBACK_PENALTY, TRAILING_PARTIAL_PENALTY};
-use crate::engine::{Learner, MAX_CANDIDATES, RESCORE_PATHS};
+use crate::engine::{Learner, MAX_CANDIDATES};
 use crate::parser::{Segmentation, Syllable};
 use crate::ranking::FUZZY_PENALTY;
 use crate::sentence::{self, LatticeEdge, LatticePath, SearchInput};
@@ -219,11 +219,7 @@ impl Engine {
         }
 
         let dictionaries = self.all_dictionaries();
-        let k = if self.reranks_paths() {
-            RESCORE_PATHS.max(want)
-        } else {
-            want
-        };
+        let k = want;
         let input = SearchInput::new(
             &dictionaries,
             &*self.language_model,

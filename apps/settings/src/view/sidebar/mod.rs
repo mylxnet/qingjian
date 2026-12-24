@@ -1,5 +1,5 @@
-//! 侧栏：搜索框、各页的导航项、界面语言。三种外观各一个文件（竹青、macOS 系统设置、Windows 11 设置），
-//! 搜索框、搜索结果、界面语言与页面图标共用这里的。
+//! 侧栏：搜索框、各页的导航项。三种外观各一个文件（竹青、macOS 系统设置、Windows 11 设置），
+//! 搜索框、搜索结果与页面图标共用这里的。
 
 mod fluent;
 mod mac;
@@ -17,10 +17,9 @@ use bamboo_slip::{
 
 use super::Page;
 use crate::i18n::tr;
-use crate::message::{Message, Popup};
+use crate::message::Message;
 use crate::page_id::PageId;
 use crate::view::icons::Glyph;
-use crate::view::parts::menus::{anchor, ui_language, ui_language_options};
 
 /// 搜索框的 key：Windows 的建议列表按它的位置摆。
 const SEARCH: &str = "search";
@@ -117,29 +116,6 @@ pub(super) fn navigation(
         }
         Ok(items)
     })
-}
-
-/// 界面语言：「文A」图标加当前语言自己的叫法，看不懂当前界面的人也认得出；点开是语言菜单。
-pub(super) fn language(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError> {
-    let general = &page.settings.config.general;
-    let current = ui_language(general);
-    let options = ui_language_options();
-    let label = options
-        .iter()
-        .find(|(_, tag)| *tag == current)
-        .map_or(current, |(label, _)| label);
-    let item = match page.theme.look {
-        Look::Plain => NavItem::new(label).icon(Arc::new(Glyph::Translate)),
-        // 图标占的宽与上面各页的图标一样，字才对得齐
-        Look::Mac => NavItem::new(label).leading(slot(ui, page, 22.0)?),
-        Look::Fluent => NavItem::new(label).leading(slot(ui, page, 20.0)?),
-    };
-    item.build(
-        ui,
-        &page.theme,
-        anchor(Popup::UiLanguage),
-        Message::OpenMenu(Popup::UiLanguage),
-    )
 }
 
 /// 搜索结果：图标是所在页的，点了跳过去；一条都没有时说一声。
@@ -247,40 +223,5 @@ pub(super) fn logo(
         },
         Visual::Group,
         &children,
-    )
-}
-
-/// 「文A」图标放在 `side` 点见方的格子正中。
-fn slot(ui: &mut Ui<Message>, page: &Page, side: f32) -> Result<NodeId, RenderError> {
-    let glyph = page.px(16.0);
-    let icon = ui.scene().node(
-        Style {
-            size: Size {
-                width: Dimension::length(glyph),
-                height: Dimension::length(glyph),
-            },
-            ..Style::default()
-        },
-        Visual::Icon {
-            icon: Arc::new(Glyph::Translate),
-            size: glyph,
-            color: page.theme.colors.text,
-        },
-        &[],
-    )?;
-    let side = page.px(side);
-    ui.scene().node(
-        Style {
-            size: Size {
-                width: Dimension::length(side),
-                height: Dimension::length(side),
-            },
-            flex_shrink: 0.0,
-            justify_content: JustifyContent::CENTER,
-            align_items: AlignItems::CENTER,
-            ..Style::default()
-        },
-        Visual::Group,
-        &[icon],
     )
 }

@@ -17,7 +17,7 @@ use crate::{Available, Target, UpdateError, Version};
 /// 认得的索引格式版本；发版侧改了已有字段的含义才会加一，见到别的号就不读。
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// 版本索引 `releases.json`，只取检查更新用得着的字段。
+/// 版本索引（由 GitHub Releases 转换而来），只取检查更新用得着的字段。
 #[derive(Debug, Clone, Deserialize)]
 pub struct Index {
     pub schema_version: u32,

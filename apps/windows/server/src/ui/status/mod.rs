@@ -188,7 +188,7 @@ impl StatusBar {
         }
     }
 
-    /// 模式格的文字：中 / 英 / 越；中文开着双拼等方案时跟方案名，大千注音格子放不下「中 · 大千注音」，缩写成「注」。
+    /// 模式格的文字：中 / 英；中文开着双拼等方案时跟方案名，大千注音格子放不下「中 · 大千注音」，缩写成「注」。
     fn mode_text(view: &StatusView) -> String {
         match (view.mode.input.as_str(), &view.scheme) {
             ("中", _) if view.zhuyin => "注".to_owned(),

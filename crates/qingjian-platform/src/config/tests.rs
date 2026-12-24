@@ -8,46 +8,14 @@ fn template_parses_to_defaults() {
     assert_eq!(config, Config::default());
 }
 
+/// 精简版删掉了 `[predict]`、`[model]`、`[clipboard]` 分节：旧配置里残留的段照常读得进、被忽略。
 #[test]
-fn partial_file_keeps_other_defaults() {
-    let config: Config = toml::from_str("[predict]\nenabled = true\nlookback = 10\n").unwrap();
-    assert!(config.predict.enabled);
-    assert_eq!(config.predict.lookback, 10);
-    assert_eq!(config.predict.model, "deepseek-flash");
-    assert_eq!(config.predict.reasoning_effort, "none");
-    assert_eq!(config.predict.api_key_env, "QINGJIAN_API_KEY");
-    assert!(config.predict.automatic);
-    assert_eq!(config.predict.debounce_ms, 300);
-    assert_eq!(config.predict.min_interval_ms, 3000);
-}
-
-/// 含章·知微下线后，老配置里的 `name = "zhiwei"` 按通变读，不让整个配置读失败。
-#[test]
-fn retired_zhiwei_model_reads_as_tongbian() {
-    let config: Config = toml::from_str("[model]\nenabled = true\nname = \"zhiwei\"\n").unwrap();
-    assert!(config.model.enabled);
-    assert_eq!(config.model.name, LocalModel::Tongbian);
-}
-
-/// 设置程序启动时把下线的 `zhiwei` 改写成 `tongbian`，注释与别的键原样留着；已经是现在的取值就不碰文件。
-#[test]
-fn retired_zhiwei_is_rewritten_to_tongbian() {
-    let path = std::env::temp_dir().join("qingjian-config-retired-zhiwei-test.toml");
-    std::fs::write(
-        &path,
-        "[model]\n# 我的注释\nenabled = true\nname = \"zhiwei\"\n",
+fn retired_sections_in_old_files_are_ignored() {
+    let config: Config = toml::from_str(
+        "[predict]\nenabled = true\nlookback = 10\n\n[model]\nenabled = true\nname = \"zhiyi\"\n\n[clipboard]\nenabled = true\n",
     )
     .unwrap();
-    assert!(Config::rewrite_retired_values(&path).unwrap());
-    let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("# 我的注释"));
-    assert!(text.contains("name = \"tongbian\""));
-    assert!(text.contains("enabled = true"));
-    assert!(!Config::rewrite_retired_values(&path).unwrap());
-    std::fs::remove_file(&path).unwrap();
-    let missing = std::env::temp_dir().join("qingjian-config-retired-missing-test.toml");
-    assert!(!Config::rewrite_retired_values(&missing).unwrap());
-    assert!(!missing.exists());
+    assert_eq!(config, Config::default());
 }
 
 #[test]
@@ -279,14 +247,14 @@ fn set_bool_keeps_comments_and_flips_only_that_key() {
     )
     .unwrap();
     Config::set_bool(&path, "fuzzy", "z_zh", true).unwrap();
-    Config::set_bool(&path, "predict", "enabled", true).unwrap();
+    Config::set_bool(&path, "status_bar", "enabled", true).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(
         text.starts_with("# 头注释\n[fuzzy]\n# 说明\nz_zh = true\nn_l = true\n"),
         "{text}"
     );
     let config = Config::load(&path).unwrap();
-    assert!(config.fuzzy.z_zh && config.fuzzy.n_l && config.predict.enabled);
+    assert!(config.fuzzy.z_zh && config.fuzzy.n_l && config.status_bar.enabled);
     let _ = std::fs::remove_file(&path);
 }
 
@@ -300,8 +268,8 @@ fn writes_create_the_data_directory_for_a_fresh_account() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), TEMPLATE);
     // 没有模板直接保存也行
     std::fs::remove_dir_all(&dir).unwrap();
-    Config::set_bool(&path, "predict", "enabled", true).unwrap();
-    assert!(Config::load(&path).unwrap().predict.enabled);
+    Config::set_bool(&path, "status_bar", "enabled", true).unwrap();
+    assert!(Config::load(&path).unwrap().status_bar.enabled);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -309,10 +277,10 @@ fn writes_create_the_data_directory_for_a_fresh_account() {
 fn set_bool_starts_from_template_when_missing() {
     let path = std::env::temp_dir().join("qingjian-config-set-bool-missing-test.toml");
     let _ = std::fs::remove_file(&path);
-    Config::set_bool(&path, "predict", "enabled", true).unwrap();
+    Config::set_bool(&path, "status_bar", "enabled", true).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("# 青简输入法配置"));
-    assert!(Config::load(&path).unwrap().predict.enabled);
+    assert!(Config::load(&path).unwrap().status_bar.enabled);
     let _ = std::fs::remove_file(&path);
 }
 
@@ -388,30 +356,6 @@ fn font_size_edits_ignore_echoed_theme_size() {
         Some(FontSize(17.0))
     );
     assert_eq!(unset.edited(None, Some(17.0)), None);
-}
-
-#[test]
-fn cloud_trigger_settings_parse_and_round_trip() {
-    let config: Config =
-        toml::from_str("[predict]\nautomatic = true\ndebounce_ms = 1200\nmin_interval_ms = 5000\n")
-            .unwrap();
-    assert!(config.predict.automatic);
-    assert_eq!(config.predict.debounce_ms, 1200);
-    assert_eq!(config.predict.min_interval_ms, 5000);
-    assert_eq!(
-        toml::from_str::<Config>(&toml::to_string(&config).unwrap()).unwrap(),
-        config
-    );
-}
-
-#[test]
-fn manual_prediction_shortcut_round_trips() {
-    let config: Config = toml::from_str("[shortcut]\npredict = \"ctrl+alt+k\"\n").unwrap();
-    assert_eq!(config.shortcut.predict.key, 'k');
-    assert_eq!(
-        toml::from_str::<Config>(&toml::to_string(&config).unwrap()).unwrap(),
-        config
-    );
 }
 
 /// 基础词库开关单独一项：旧配置没写 `base` 时开着，用户词库叫 base 也不影响它。

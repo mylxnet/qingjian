@@ -2,8 +2,8 @@
 //!
 //! 只在内存里学习（CLI 没给 `--user-dict` 就是内存学习器），不写任何文件；按日志顺序回放，
 //! 命中的候选照样上屏，让上文（个人 n-gram、上一个词）跟真实使用一样往前走。
-//! 云端词、云端整句、原样上屏、译词不评：它们不是本地排序的结果，只计数。
-//! 其他事件（重打、直通、云端联想、上文断开、会话）按 `docs/plan/model-eval.md` 里的尺子计数。
+//! 原样上屏、译词、联想词不评：它们不是本地排序的结果，只计数。
+//! 其他事件（重打、直通、上文断开、会话）按 `docs/plan/model-eval.md` 里的尺子计数。
 
 pub(crate) mod line;
 mod report;
@@ -17,8 +17,6 @@ use qingjian_core::{CodeScheme, Engine, InputLogEntry, InputSource, ShuangpinLay
 
 pub use report::Report;
 
-use crate::zhiyi::Reranker;
-
 use line::Line;
 use scheme::SchemeSwitcher;
 use tally::Tally;
@@ -31,7 +29,6 @@ pub fn run(
     show_misses: usize,
     code: Option<CodeScheme>,
     shuangpin: Option<Arc<ShuangpinLayout>>,
-    mut reranker: Option<&mut Reranker>,
 ) -> Result<Report, ReplayError> {
     let text = std::fs::read_to_string(path).map_err(|source| ReplayError::Read {
         path: path.to_owned(),
@@ -56,16 +53,10 @@ pub fn run(
             InputLogEntry::Retype { .. } => report.retypes += 1,
             InputLogEntry::Session { .. } => {
                 report.sessions += 1;
-                if let Some(reranker) = reranker.as_deref_mut() {
-                    reranker.reset();
-                }
             }
             InputLogEntry::Break { .. } => {
                 report.breaks += 1;
                 engine.break_chain();
-                if let Some(reranker) = reranker.as_deref_mut() {
-                    reranker.reset();
-                }
             }
             InputLogEntry::Passthrough { text } => {
                 // 直通字符也进标点状态与上文链，与真实使用一致
@@ -73,13 +64,6 @@ pub fn run(
                 for c in text.chars() {
                     engine.note_passthrough(c);
                 }
-                if let Some(reranker) = reranker.as_deref_mut() {
-                    reranker.note(&text);
-                }
-            }
-            InputLogEntry::Prediction { .. } => {
-                report.predictions += 1;
-                report.prediction_pending = true;
             }
             InputLogEntry::Commit(commit) => {
                 // 2026-09-12 以前的日志里壳每次回车 / 失焦都记一条空的原样上屏，不算数
@@ -90,25 +74,13 @@ pub fn run(
                     engine.break_chain();
                     continue;
                 }
-                if std::mem::take(&mut report.prediction_pending)
-                    && matches!(
-                        commit.source,
-                        InputSource::Cloud | InputSource::CloudSentence
-                    )
-                {
-                    report.predictions_accepted += 1;
-                }
                 replay_commit(
                     engine,
                     &mut switcher,
                     &commit,
                     &mut report,
                     show_misses,
-                    reranker.as_deref_mut(),
                 );
-                if let Some(reranker) = reranker.as_deref_mut() {
-                    reranker.note(&commit.text);
-                }
             }
         }
     }
@@ -121,7 +93,6 @@ fn replay_commit(
     commit: &qingjian_core::CommitEntry,
     report: &mut Report,
     show_misses: usize,
-    reranker: Option<&mut Reranker>,
 ) {
     // 这条日志所属方案回放不了（形码但没给 `--code`）：只计数。拿拼音的读法去喂形码的键会算出
     // 看着像真的、实则无意义的命中率。
@@ -177,11 +148,8 @@ fn replay_commit(
             return;
         }
     };
-    // 接了后台模型（知意、异步神经重打分）时按壳停顿后的样子量：等分数回来再查一次
+    // 接了后台模型时按壳停顿后的样子量：等分数回来再查一次
     query = crate::rescoring::settled(engine, query);
-    if let Some(reranker) = reranker {
-        reranker.rerank(engine, &mut query, scope);
-    }
     let position = query
         .candidates
         .items

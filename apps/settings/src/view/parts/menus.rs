@@ -3,12 +3,9 @@
 use bamboo_slip::taffy::NodeId;
 use bamboo_slip::{Menu, RenderError, Ui};
 use qingjian_core::{TraditionalVariant, learning_languages};
-use qingjian_platform::{
-    EmojiCount, GeneralConfig, KeyHintMode, Scheme, ThirdInputMethod, UI_LANGUAGE_DEFAULT,
-    UI_LANGUAGE_SYSTEM,
-};
+use qingjian_platform::{EmojiCount, KeyHintMode, Scheme};
 
-use crate::i18n::{CATALOG, tr, tr_args};
+use crate::i18n::{tr, tr_args};
 use crate::library::Kind;
 use crate::message::{Message, Popup};
 use crate::support::Feature;
@@ -40,8 +37,6 @@ pub fn anchor(popup: Popup) -> (&'static str, usize) {
         Popup::KeyHint => "key-hint",
         Popup::AuxMode => "aux-mode",
         Popup::AuxScheme => "aux-scheme",
-        Popup::UiLanguage => "ui-language",
-        Popup::ThirdInput => "third-input",
     };
     (name, 0)
 }
@@ -81,34 +76,6 @@ pub fn code_options(page: &Page) -> Vec<(String, String)> {
                 .map(|entry| (entry.label.clone(), entry.id.clone())),
         )
         .collect()
-}
-
-/// 配置里的界面语言，没写时是缺省的那一种，好在下拉框里对上。
-pub fn ui_language(general: &GeneralConfig) -> &str {
-    match general.ui_language.trim() {
-        "" => UI_LANGUAGE_DEFAULT,
-        tag => tag,
-    }
-}
-
-/// 界面语言下拉的选项（名字，配置写法）：「跟随系统」在最前，后面每种语言用它自己的叫法。
-pub fn ui_language_options() -> Vec<(&'static str, &'static str)> {
-    std::iter::once((tr("appearance.follow_system"), UI_LANGUAGE_SYSTEM))
-        .chain(
-            CATALOG
-                .languages()
-                .into_iter()
-                .map(|(tag, name)| (name, tag)),
-        )
-        .collect()
-}
-
-/// 第三输入法下拉框里的名字。
-pub fn third_input_label(method: ThirdInputMethod) -> &'static str {
-    match method {
-        ThirdInputMethod::Off => tr("third_input.off"),
-        ThirdInputMethod::Vietnamese => tr("third_input.vietnamese"),
-    }
 }
 
 pub fn menu(
@@ -251,30 +218,6 @@ pub fn menu(
                 KeyHintMode::ALL
                     .iter()
                     .position(|mode| *mode == general.key_hint),
-            ),
-            Popup::UiLanguage => {
-                let (labels, values): (Vec<String>, Vec<String>) = ui_language_options()
-                    .into_iter()
-                    .map(|(label, tag)| (label.to_owned(), tag.to_owned()))
-                    .unzip();
-                let selected = values.iter().position(|tag| *tag == ui_language(general));
-                ("ui_language", labels, strings(values), selected)
-            }
-            Popup::ThirdInput => (
-                "double_shift_input",
-                ThirdInputMethod::ALL
-                    .iter()
-                    .map(|method| third_input_label(*method).to_owned())
-                    .collect(),
-                strings(
-                    ThirdInputMethod::ALL
-                        .iter()
-                        .map(|method| method.key().to_owned())
-                        .collect(),
-                ),
-                ThirdInputMethod::ALL
-                    .iter()
-                    .position(|method| *method == general.double_shift_input),
             ),
             // 上面已经交给 entry_menu；Choice 的菜单在建那一行时建
             Popup::Entry(..) | Popup::Choice(_) => return Ok(None),

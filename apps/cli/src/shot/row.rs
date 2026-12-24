@@ -41,6 +41,6 @@ pub fn from_candidate(position: usize, candidate: &Candidate) -> Row {
         diff: Vec::new(),
         code: None,
         annotation,
-        cloud: candidate.kind == CandidateKind::Cloud,
+        cloud: false,
     }
 }

@@ -151,23 +151,6 @@ impl Engine {
         let parse = start.elapsed();
         let lookup_start = Instant::now();
 
-        // 神经重打分：有多条直接辅码路径时保留重排能力
-        if paths.len() > 1 && self.reranks_paths() {
-            let floor = paths[0].conversion.score - self.neural_margin;
-            paths.retain(|p| p.conversion.score >= floor);
-            let mut conversions: Vec<sentence::Conversion> =
-                paths.iter().map(|p| p.conversion.clone()).collect();
-            let pinyin_keys: String = lead_edges.iter().map(|e| e.pinyin.as_str()).collect();
-            self.rescore_paths(&mut conversions, &pinyin_keys);
-            let mut reordered = Vec::with_capacity(conversions.len());
-            for conv in conversions {
-                if let Some(pos) = paths.iter().position(|p| p.conversion.text == conv.text) {
-                    reordered.push(paths.remove(pos));
-                }
-            }
-            paths = reordered;
-        }
-
         let lead_end = paths[0].end;
         let tail = &trimmed[lead_end..];
         let lead_seg = Segmentation {

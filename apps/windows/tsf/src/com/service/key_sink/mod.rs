@@ -19,7 +19,6 @@ use qingjian_platform::protocol::{CaretEdit, KeyEvent, KeyOutcome};
 
 use super::TextService_Impl;
 use super::next::Next;
-use crate::client::KeyReply;
 use crate::com::composition::preedit_string;
 use crate::com::key::event::{
     digit_key, is_edit, is_letter, is_mode_letter, is_nav, to_key_event_with_modes,
@@ -168,32 +167,26 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
         let composing_active =
             self.shared.composing() && !self.shared.translating() && !self.shared.text_box();
         let combo = if let Some(letter) = jump_letter {
-            if composing_active && !self.mode_state.vietnamese() {
+            if composing_active {
                 Some(preserved::ctrl_letter_combo(letter))
             } else {
                 self.sync_composing_preserved_keys();
                 None
             }
         } else if guid == preserved::GUID_SINGLE_CHARS {
-            if composing_active && !self.mode_state.vietnamese() {
+            if composing_active {
                 self.single_chars_preserved.get()
             } else {
                 self.sync_composing_preserved_keys();
                 None
             }
         } else if guid == preserved::GUID_NEXT_WORD {
-            if composing_active && !self.mode_state.vietnamese() {
+            if composing_active {
                 self.next_word_preserved.get()
             } else {
                 self.sync_composing_preserved_keys();
                 None
             }
-        } else if guid == preserved::GUID_TRANSLATE {
-            self.translate_combo.get()
-        } else if guid == preserved::GUID_TRANSLATE_PANEL && !self.shared.composing() {
-            self.translate_panel_combo.get()
-        } else if guid == preserved::GUID_PREDICT && self.shared.composing() {
-            self.predict_combo.get()
         } else if guid == preserved::GUID_PRONOUNCE && self.shared.composing() {
             // 不在组句时返回 FALSE，把组合照常交还应用；Server 还会再判有没有高亮候选。
             self.pronounce_combo.get()
@@ -230,21 +223,13 @@ impl TextService_Impl {
     /// `repeat` 是这一记是不是按住不放的自动重复（`lParam` bit 30）。退格用它区分
     /// 「手一直按着」与「手一下一下点」，见 issue #932。
     fn key_event(&self, vk: u32, repeat: bool) -> KeyEvent {
-        to_key_event_with_modes(vk, self.mode_state.english(), self.mode_state.vietnamese())
-            .with_repeat(repeat)
+        to_key_event_with_modes(vk, self.mode_state.english()).with_repeat(repeat)
     }
 
     fn note_key_down(&self, vk: u32, lparam: LPARAM) {
-        let shift = is_shift(vk);
         // 给 Chromium 系应用挪光标时模拟的 Shift（见 `key::inject`）不是用户按的
-        if shift && self.shared.take_injected_shift() {
+        if is_shift(vk) && self.shared.take_injected_shift() {
             return;
-        }
-        if !shift && self.key_tap.take_pending_shift() && self.mode_state.switch_keys().shift {
-            self.commit_pending();
-            self.mode_state.switch_chinese_foreign();
-            self.refresh_mode_indicator();
-            self.report_mode();
         }
         self.key_tap
             .key_down(vk, lparam, self.mode_state.tap_keys());
@@ -258,40 +243,8 @@ impl TextService_Impl {
             return;
         }
         if self.key_tap.key_up(vk, self.mode_state.tap_keys()) {
-            if is_shift(vk) {
-                if !self.mode_state.third_enabled() {
-                    if self.mode_state.switch_keys().shift {
-                        self.set_english_mode(!self.mode_state.english());
-                    }
-                } else if self.key_tap.double_shift(true) {
-                    self.commit_pending();
-                    self.mode_state.switch_foreign();
-                    self.refresh_mode_indicator();
-                    self.report_mode();
-                }
-            } else if self.mode_state.third_enabled() {
-                self.commit_pending();
-                self.mode_state.switch_chinese_foreign();
-                self.refresh_mode_indicator();
-                self.report_mode();
-            } else {
-                self.set_english_mode(!self.mode_state.english());
-            }
+            self.set_english_mode(!self.mode_state.english());
         }
-    }
-
-    /// 轮询取走超过 400 ms、没有第二下的 Shift；只有配置勾了单击 Shift 才切模式。
-    pub(super) fn resolve_pending_shift(&self) {
-        if !self.key_tap.resolve_shift() {
-            return;
-        }
-        if !self.mode_state.switch_keys().shift {
-            return;
-        }
-        self.commit_pending();
-        self.mode_state.switch_chinese_foreign();
-        self.refresh_mode_indicator();
-        self.report_mode();
     }
 
     /// 这个键吃不吃，与 Router 的分派对齐；`OnTestKeyDown` 用，无副作用。判定见 [`eats_key`]。
@@ -319,7 +272,7 @@ impl TextService_Impl {
             || zhuyin_punctuation_key(event, input.zhuyin)
             || guard_backspace(event, self.shared.emptied_backspace())
             || (self.shared.composing()
-                && [input.predict, input.single_chars, input.next_word]
+                && [input.single_chars, input.next_word]
                     .into_iter()
                     .flatten()
                     .any(|combo| combo.matches(event)))
@@ -524,7 +477,7 @@ impl TextService_Impl {
             client.key(event)
         };
         Some(match response {
-            Ok(KeyReply::Result(response)) => {
+            Ok(response) => {
                 // 「只在候选窗口」模式应用里不放行内拼音（那一行由 Server 画在候选窗口顶部）。
                 let preedit = if response.frame.preedit_mode.inline() {
                     preedit_string(&response.frame)
@@ -575,12 +528,6 @@ impl TextService_Impl {
                     consumed,
                     caret: response.caret,
                 }
-            }
-            Ok(KeyReply::NeedSelection { request }) => {
-                log(&format!(
-                    "translate selection: server asks to read the selection, request={request}"
-                ));
-                Next::ReadSelection { request }
             }
             Err(error) => {
                 log(&format!(
@@ -640,11 +587,6 @@ impl TextService_Impl {
                 self.update_document(&pic, commit, preedit, caret);
                 true
             }
-            // 读选区是异步的：先吃掉这个键，选区文本在回调里发给 Server。
-            (Next::ReadSelection { request }, _) => {
-                self.read_selection(pic, request);
-                true
-            }
             (Next::Abort, _) => false,
         }
     }
@@ -667,7 +609,6 @@ fn zhuyin_punctuation_key(event: &KeyEvent, zhuyin: bool) -> bool {
     zhuyin
         && !m.caps
         && !m.english_mode
-        && !m.vietnamese_mode
         && m.ctrl
         && !m.alt
         && !m.win
@@ -755,18 +696,13 @@ fn should_preflight_syllable_jump(
         return false;
     }
     let m = event.modifiers;
-    if !(m.ctrl && !m.alt && !m.win && !m.shift && !m.vietnamese_mode) {
+    if !(m.ctrl && !m.alt && !m.win && !m.shift) {
         return false;
     }
-    ![
-        input.predict,
-        input.single_chars,
-        input.next_word,
-        input.pronounce,
-    ]
-    .into_iter()
-    .flatten()
-    .any(|combo| combo.matches(event))
+    ![input.single_chars, input.next_word, input.pronounce]
+        .into_iter()
+        .flatten()
+        .any(|combo| combo.matches(event))
 }
 
 /// 这个键吃不吃（[`TextService_Impl::would_eat`] 的纯逻辑，便于单测）。
@@ -804,8 +740,7 @@ fn eats_key(
         let ctrl_only = modifiers.ctrl
             && !modifiers.alt
             && !modifiers.win
-            && !modifiers.shift
-            && !modifiers.vietnamese_mode;
+            && !modifiers.shift;
         if ctrl_only && matches!(event.virtual_key, 0x08 | 0x25 | 0x27) {
             return true;
         }
@@ -813,9 +748,6 @@ fn eats_key(
     }
     let vk = event.virtual_key;
     if is_letter(vk) {
-        if modifiers.vietnamese_mode {
-            return true;
-        }
         if !composing && (modifiers.caps || (modifiers.english_mode && !english_candidates)) {
             return false;
         }
@@ -828,9 +760,6 @@ fn eats_key(
     }
     if composing {
         return is_edit(vk) || is_nav(vk) || event.character.is_some_and(|c| !c.is_control());
-    }
-    if modifiers.vietnamese_mode {
-        return is_edit(vk) || event.character.is_some_and(|c| !c.is_control());
     }
     event
         .character

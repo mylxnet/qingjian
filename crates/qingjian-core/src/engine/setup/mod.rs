@@ -7,9 +7,7 @@ mod readings;
 
 use super::EMOJI_TOTAL;
 use super::{
-    ENGLISH_CANDIDATES_MAX, Engine, GlossFiller, InputLogger, ModeKeys, NEURAL_MARGIN,
-    NEURAL_WEIGHT, Predictor, RESCORE_CONTEXT_CHARS, Translator, UsageMeter, UsageSummary,
-    VocabularyTracker,
+    ENGLISH_CANDIDATES_MAX, Engine, InputLogger, ModeKeys, Translator, VocabularyTracker,
 };
 use crate::candidate::Language;
 use crate::correction::TypoCosts;
@@ -19,7 +17,7 @@ use crate::engine::decoded::EngineDecoded;
 use crate::fuzzy::FuzzyRules;
 use crate::history::InputHistory;
 use crate::panel::PanelHistory;
-use crate::sentence::{Interpolation, LanguageModel, Personal, SearchLimits, SentenceScorer};
+use crate::sentence::{Interpolation, LanguageModel, Personal, SearchLimits};
 use crate::shuangpin::{Layout, Scheme};
 use crate::traditional::{Traditional, TraditionalVariant};
 use qingjian_dictionary::{CodeTable, WordList};
@@ -428,80 +426,10 @@ impl Engine {
         &self.fuzzy
     }
 
-    /// 设置显式选区翻译的提供方，独立于自动联想；取消后旧结果不会上屏。
-    pub fn set_translation_predictor(&mut self, predictor: Option<Box<dyn Predictor>>) {
-        self.cancel_prediction();
-        self.panel_translations.clear();
-        self.translation_predictor = predictor;
-    }
-
-    pub fn with_predictor(mut self, predictor: Box<dyn Predictor>) -> Self {
-        self.predictor = predictor;
-        self
-    }
-
-    /// 运行时换掉 Predictor（菜单开关云联想 / 配置热加载）；正在等的联想一并作废。
-    pub fn set_predictor(&mut self, predictor: Box<dyn Predictor>) {
-        self.cancel_prediction();
-        self.panel_translations.clear();
-        self.predictor = predictor;
-    }
-
-    /// 挂上同步的整句重打分器（字级 Transformer，查询里当场打分，评测用）。`weight` 是神经分的权重 λ，
-    /// `margin` 是参与重排的路径分门槛（nat），`context` 是给模型看的前文字符数；
-    /// `None` 用缺省 [`NEURAL_WEIGHT`] / [`NEURAL_MARGIN`] / [`RESCORE_CONTEXT_CHARS`]。
-    pub fn with_sentence_scorer(
-        mut self,
-        mut scorer: Box<dyn SentenceScorer>,
-        weight: Option<f64>,
-        margin: Option<f64>,
-        context: Option<usize>,
-    ) -> Self {
-        self.generative = scorer.generates();
-        if self.generative {
-            let readings = self.extract_single_char_readings();
-            scorer.attach_readings(&readings);
-        }
-        self.sentence_scorer = Some(scorer);
-        self.rescorer = None;
-        self.set_neural_parameters(weight, margin, context);
-        self
-    }
-
-    /// 挂上异步的整句重打分器：打分在后台线程，查询不等它，壳在停顿后 [`Self::request_rescoring`]、
-    /// 结果到了 [`Self::poll_rescoring`] 后再查一次。参数同 [`Self::with_sentence_scorer`]。
-    pub fn with_async_sentence_scorer(
-        mut self,
-        scorer: Box<dyn SentenceScorer>,
-        weight: Option<f64>,
-        margin: Option<f64>,
-        context: Option<usize>,
-    ) -> Self {
-        self.set_async_sentence_scorer(Some(scorer));
-        self.set_neural_parameters(weight, margin, context);
-        self
-    }
-
-    /// 后台模型（异步重打分、选词模型）每交一次结果就调一下 `wake`：壳拿它叫醒自己的消息循环，不用等下一次轮询。
+    /// 后台模型（选词模型）每交一次结果就调一下 `wake`：壳拿它叫醒自己的消息循环，不用等下一次轮询。
     /// 模型先接上、后给回调也行。
     pub fn set_rescoring_wake(&self, wake: Option<super::Wake>) {
         self.wake.set(wake);
-    }
-
-    /// 运行时换 / 卸异步重打分器（壳里模型在后台加载完才接上，配置关掉就卸）。
-    pub fn set_async_sentence_scorer(&mut self, mut scorer: Option<Box<dyn SentenceScorer>>) {
-        self.sentence_scorer = None;
-        self.generative = scorer.as_ref().is_some_and(|s| s.generates());
-        if self.generative
-            && let Some(ref mut s) = scorer
-        {
-            let readings = self.extract_single_char_readings();
-            s.attach_readings(&readings);
-        }
-        let wake = self.wake.clone();
-        self.rescorer = scorer.map(|scorer| super::rescoring::RescoreWorker::spawn(scorer, wake));
-        *self.neural_cache.borrow_mut() = super::rescoring::NeuralCache::default();
-        self.forget_span_cache();
     }
 
     /// 换一组个人 n-gram 插值参数（回放调参用）；整句格子缓存作废。
@@ -541,24 +469,6 @@ impl Engine {
             ngram: self.learner.user_ngram(),
             interpolation: self.interpolation,
         }
-    }
-
-    /// 神经分的权重 λ（0 到 1）。
-    pub fn set_neural_weight(&mut self, weight: f64) {
-        self.neural_weight = weight.clamp(0.0, 1.0);
-        self.forget_span_cache();
-    }
-
-    fn set_neural_parameters(
-        &mut self,
-        weight: Option<f64>,
-        margin: Option<f64>,
-        context: Option<usize>,
-    ) {
-        self.neural_weight = weight.unwrap_or(NEURAL_WEIGHT).clamp(0.0, 1.0);
-        self.neural_margin = margin.unwrap_or(NEURAL_MARGIN).max(0.0);
-        self.neural_context = context.unwrap_or(RESCORE_CONTEXT_CHARS);
-        self.forget_span_cache();
     }
 
     pub fn with_language_model(mut self, model: Box<dyn LanguageModel>) -> Self {
@@ -741,35 +651,9 @@ impl Engine {
         self
     }
 
-    pub fn with_usage_meter(mut self, meter: Box<dyn UsageMeter>) -> Self {
-        self.meter = meter;
-        self
-    }
-
-    /// 上屏记不记进输入统计。壳把输入引到自己的工具框（快捷翻译的原文、常用语编辑框）时关掉：
-    /// 那些字不进应用，算进「打了多少字」就虚高了；学习照常（选词是真的）。
-    pub fn set_metered(&mut self, metered: bool) {
-        self.metered = metered;
-    }
-
-    /// 输入统计的汇总（偏好设置「统计」页）。
-    pub fn usage_summary(&self) -> UsageSummary {
-        self.meter.summary()
-    }
-
     pub fn with_vocabulary_tracker(mut self, tracker: Box<dyn VocabularyTracker>) -> Self {
         self.vocabulary = tracker;
         self
-    }
-
-    pub fn with_gloss_filler(mut self, filler: Box<dyn GlossFiller>) -> Self {
-        self.gloss_filler = filler;
-        self
-    }
-
-    /// 运行时换释义兜底（随云联想开关）。
-    pub fn set_gloss_filler(&mut self, filler: Box<dyn GlossFiller>) {
-        self.gloss_filler = filler;
     }
 
     pub fn learning_language(&self) -> Language {

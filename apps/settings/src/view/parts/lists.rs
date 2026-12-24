@@ -11,7 +11,7 @@ use qingjian_dictionary::GENERAL_DICTIONARY;
 use crate::i18n::{tr, tr_args};
 use crate::library::{Entry, Kind};
 use crate::message::{Message, Popup};
-use crate::stats::compact;
+use crate::numbers::compact;
 use crate::view::Page;
 use crate::view::parts::actions::with_notice;
 use crate::view::parts::controls::switch;

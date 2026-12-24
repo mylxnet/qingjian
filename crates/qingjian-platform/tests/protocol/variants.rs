@@ -78,12 +78,6 @@ fn client_messages() -> Vec<ClientMessage> {
             session,
             private: true,
         },
-        ClientMessage::Selection {
-            session,
-            request: 7,
-            text: "选中的文字".to_owned(),
-            rect: screen_rect(),
-        },
         ClientMessage::PositionCandidates {
             session,
             rect: screen_rect(),
@@ -99,7 +93,6 @@ fn client_messages() -> Vec<ClientMessage> {
         ClientMessage::ModeChanged {
             session,
             english: true,
-            vietnamese: true,
         },
         ClientMessage::SyncMode { session },
         ClientMessage::ImeSwitched { session },
@@ -171,20 +164,14 @@ fn server_messages() -> Vec<ServerMessage> {
         ServerMessage::ModeSync {
             session,
             english: Some(false),
-            vietnamese: Some(false),
             input: InputSettings::default(),
             indicator: IndicatorState::default(),
         },
         ServerMessage::ModeSync {
             session,
             english: Some(true),
-            vietnamese: Some(true),
             input: InputSettings::default(),
             indicator: IndicatorState::default(),
-        },
-        ServerMessage::RequestSelection {
-            session,
-            request: 3,
         },
     ]
 }

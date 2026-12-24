@@ -114,22 +114,10 @@ const LINKS: &[(PageId, &str, &str, &str)] = &[
         "关闭学习与从头开始",
     ),
     (
-        PageId::Cloud,
-        "cloud.vocabulary_translation",
-        "cloud/sentence-translation",
-        "生词本整句翻译",
-    ),
-    (
         PageId::Vocabulary,
         "vocabulary.clear_book",
         "learning/vocabulary",
         "两个视图共用",
-    ),
-    (
-        PageId::Candidates,
-        "candidates.local_model",
-        "input/sentence",
-        "本地整句模型",
     ),
     (
         PageId::Candidates,
@@ -276,12 +264,6 @@ const LINKS: &[(PageId, &str, &str, &str)] = &[
         "直接上屏译词",
     ),
     (
-        PageId::Shortcuts,
-        "shortcut.translate_selection",
-        "cloud/question-and-translate",
-        "翻译选中的文字",
-    ),
-    (
         PageId::Phrases,
         "phrases.new_phrase",
         "personalize/phrases",
@@ -305,15 +287,6 @@ const LINKS: &[(PageId, &str, &str, &str)] = &[
         "personalize/dictionaries",
         "导入自己的词库",
     ),
-    (PageId::Cloud, "cloud.enabled", "cloud/index", "开启"),
-    (
-        PageId::Cloud,
-        "cloud.cloud_words",
-        "cloud/predict",
-        "AI 候选词",
-    ),
-    (PageId::Cloud, "cloud.sentence", "cloud/predict", "整句补全"),
-    (PageId::Cloud, "cloud.api_key", "cloud/index", "会发送什么"),
     (
         PageId::Advanced,
         "advanced.transfer",
@@ -352,7 +325,6 @@ const INLINE: &[(PageId, &str)] = &[
     (PageId::Shortcuts, "shortcuts.enter_translation"),
     (PageId::Phrases, "phrases.new_phrase"),
     (PageId::Phrases, "phrases.transfer"),
-    (PageId::Cloud, "cloud.api_key"),
     (PageId::Advanced, "advanced.transfer"),
     (PageId::Advanced, "advanced.verbose_log"),
     (PageId::Advanced, "advanced.input_log"),
@@ -367,11 +339,8 @@ const PAGES: &[(PageId, &str, &str)] = &[
     (PageId::Shortcuts, "personalize/keys-settings", ""),
     (PageId::Phrases, "personalize/phrases", ""),
     (PageId::Dictionaries, "personalize/dictionaries", ""),
-    (PageId::Cloud, "cloud/index", ""),
-    (PageId::Stats, "learning/statistics", ""),
     (PageId::Vocabulary, "learning/vocabulary", ""),
     (PageId::Advanced, "advanced/index", ""),
-    (PageId::Experimental, "input/sentence", ""),
     (PageId::About, "help/index", ""),
 ];
 

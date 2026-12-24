@@ -40,68 +40,6 @@ fn english_word_ranks_first_when_input_is_unlikely_pinyin() {
 }
 
 #[test]
-fn usage_meter_counts_hanzi_words_and_english_words_per_commit() {
-    let recorded = Arc::new(Mutex::new(Vec::new()));
-    let mut engine = engine().with_usage_meter(Box::new(MemoryMeter(recorded.clone())));
-    engine.set_input("kaifx");
-    engine.backspace(false);
-    engine.push('a');
-    let kaifa = engine.query().unwrap().candidates.items[0].clone();
-    assert_eq!(kaifa.text, "开发");
-    engine.commit(&kaifa);
-    // 拼音回车不算英文词，像英文的字母串才算
-    engine.set_input("hao");
-    engine.take_raw();
-    engine.set_input("gist");
-    engine.take_raw();
-    let recorded = recorded.lock().unwrap();
-    // 选的首选，敲了 6 键、中间删过一次
-    let typing_ms = recorded[0].typing_ms;
-    assert_eq!(
-        recorded[0],
-        Usage {
-            hanzi: 2,
-            words: 1,
-            english_words: 0,
-            commits: 1,
-            choices: 1,
-            first_choices: 1,
-            typed_hanzi: 2,
-            keys: 6,
-            typing_ms,
-            edited: 1,
-        }
-    );
-    // 原样上屏不算选词，键数时长都不记
-    assert_eq!(recorded[1].choices, 0);
-    assert_eq!(recorded[1].keys, 0);
-    assert_eq!(recorded[1].english_words, 0);
-    assert_eq!(recorded[1].commits, 1);
-    assert_eq!(recorded[2].english_words, 1);
-    assert_eq!(recorded.len(), 3);
-}
-
-#[test]
-fn unmetered_commits_are_not_counted_and_do_not_leak_keys() {
-    let recorded = Arc::new(Mutex::new(Vec::new()));
-    let mut engine = engine().with_usage_meter(Box::new(MemoryMeter(recorded.clone())));
-    // 壳的工具框（快捷翻译的原文）里打的不算
-    engine.set_metered(false);
-    engine.set_input("kaifa");
-    let kaifa = engine.query().unwrap().candidates.items[0].clone();
-    engine.commit(&kaifa);
-    assert!(recorded.lock().unwrap().is_empty());
-    // 回到应用里接着打：键数只算这一段的
-    engine.set_metered(true);
-    engine.set_input("kaifa");
-    let again = engine.query().unwrap().candidates.items[0].clone();
-    engine.commit(&again);
-    let recorded = recorded.lock().unwrap();
-    assert_eq!(recorded.len(), 1);
-    assert_eq!(recorded[0].keys, 5);
-}
-
-#[test]
 fn english_word_yields_to_a_chinese_word_the_user_keeps_choosing() {
     let dictionary = Dictionary::parse("可以\tke yi\t9000\n客运\tke yun\t100\n").unwrap();
     let mut engine = Engine::new(dictionary)
@@ -224,9 +162,6 @@ fn hyphen_turns_the_buffer_into_a_raw_english_segment() {
     let raw = query.candidates.items[0].clone();
     assert_eq!(engine.commit(&raw), "no-way");
     assert!(engine.composition().is_empty());
-    // 直输段不发云联想
-    engine.set_input("a-b");
-    assert_eq!(engine.request_prediction(None, &[]), None);
     // 表达式与问字模式优先
     engine.set_input("v1-2");
     assert!(engine.expression_mode() && !engine.raw_mode());
@@ -408,15 +343,9 @@ fn english_mode_suggests_from_the_word_list_and_keeps_the_typed_text() {
         "company\tcompany\t900\ncompare\tcompare\t500\nhello\thello\t1000\nhelp\thelp\t700\n",
     )
     .unwrap();
-    let submitted = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut engine = engine()
         .with_english(words)
-        .with_learner(Box::new(CountingLearner(HashMap::new())))
-        .with_predictor(Box::new(EchoPredictor {
-            submitted: submitted.clone(),
-            replies: Vec::new(),
-            sentence: false,
-        }));
+        .with_learner(Box::new(CountingLearner(HashMap::new())));
     engine.set_english_mode(true);
     assert!(engine.english_mode());
     // 大小写跟着敲的走，marked text 就是敲的字母，没有拼音切分
@@ -429,11 +358,8 @@ fn english_mode_suggests_from_the_word_list_and_keeps_the_typed_text() {
     engine.set_input("foo1");
     assert!(texts_of(&engine).is_empty());
     assert_eq!(engine.query().unwrap().marked_text(), "foo1");
-    // 英文模式不发云联想
-    engine.set_input("comp");
-    assert_eq!(engine.request_prediction(None, &[]), None);
-    assert!(submitted.borrow().is_empty());
     // 选中的词记次数，下次同样的前缀它靠前
+    engine.set_input("comp");
     let compare = engine.query().unwrap().candidates.items[1].clone();
     assert_eq!(engine.commit(&compare), "compare");
     assert!(engine.composition().is_empty());

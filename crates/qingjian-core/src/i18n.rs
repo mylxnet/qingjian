@@ -1,16 +1,10 @@
-//! 本 crate 给用户看的文字（选项名、报错）：`locales/` 下每种语言一份，界面语言由宿主进程设（`bamboo_slip_i18n::set_locale`）。
+//! 本 crate 给用户看的文字（选项名、报错）：精简版只保留简体中文一份（`locales/zh-Hans.toml`）。
 
 use std::fmt::Display;
 
 bamboo_slip_i18n::catalog! {
     pub static CATALOG = {
         "zh-Hans" => "../locales/zh-Hans.toml",
-        "zh-Hant" => "../locales/zh-Hant.toml",
-        "en" => "../locales/en.toml",
-        "ja" => "../locales/ja.toml",
-        "es" => "../locales/es.toml",
-        "vi" => "../locales/vi.toml",
-        "de" => "../locales/de.toml",
     };
 }
 

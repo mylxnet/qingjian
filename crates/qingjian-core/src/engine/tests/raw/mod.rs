@@ -4,7 +4,7 @@ mod learner;
 mod zhuyin;
 
 use crate::Engine;
-use crate::engine::tests::{MemoryLogger, MemoryMeter};
+use crate::engine::tests::MemoryLogger;
 use crate::engine::{input_log::MutedLogger, learning::MutedLearner};
 use learner::ObservedLearner;
 use std::sync::{Arc, Mutex};
@@ -12,10 +12,8 @@ use std::sync::{Arc, Mutex};
 fn assert_raw(engine: &mut Engine, text: &str, cursor_bytes: usize) {
     let learned = Arc::new(Mutex::new(Vec::new()));
     let logged = Arc::new(Mutex::new(Vec::new()));
-    let metered = Arc::new(Mutex::new(Vec::new()));
     engine.learner = MutedLearner::new(Box::new(ObservedLearner(learned.clone())));
     engine.logger = MutedLogger::new(Box::new(MemoryLogger(logged.clone())));
-    engine.meter = Box::new(MemoryMeter(metered.clone()));
     let composition = engine.composition().clone();
     let aux = engine.aux_code.clone();
     let history = engine.history.text().to_owned();
@@ -41,7 +39,6 @@ fn assert_raw(engine: &mut Engine, text: &str, cursor_bytes: usize) {
         assert_eq!(engine.log_sequence, log_sequence);
         assert!(learned.lock().unwrap().is_empty());
         assert!(logged.lock().unwrap().is_empty());
-        assert!(metered.lock().unwrap().is_empty());
     }
     assert_eq!(engine.take_raw(), text);
     assert!(engine.composition().is_empty());
@@ -54,5 +51,4 @@ fn assert_raw(engine: &mut Engine, text: &str, cursor_bytes: usize) {
             .count(),
         usize::from(!text.is_empty())
     );
-    assert_eq!(metered.lock().unwrap().len(), usize::from(!text.is_empty()));
 }

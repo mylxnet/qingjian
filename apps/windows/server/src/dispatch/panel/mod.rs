@@ -6,9 +6,8 @@ mod frame;
 mod grid;
 mod mouse;
 
-use qingjian_core::{PanelGroup, SymbolPanel};
+use qingjian_core::SymbolPanel;
 use qingjian_platform::protocol::SessionId;
-use qingjian_render::PanelTranslate;
 
 pub use self::frame::{PanelCell, PanelFrame};
 pub(super) use self::grid::PanelGrid;
@@ -18,8 +17,7 @@ use super::Router;
 impl Router {
     /// ↑ 打开：组句中、高亮在第一个而且这轮没动过。返回开没开。
     pub(super) fn open_panel_from_key(&mut self) -> bool {
-        if self.navigated || self.highlight != 0 || self.translation.is_some() || !self.composing()
-        {
+        if self.navigated || self.highlight != 0 || !self.composing() {
             return false;
         }
         self.open_panel()
@@ -30,7 +28,7 @@ impl Router {
         if let Some(session) = session {
             self.ensure_focus(session);
         }
-        if self.focused.is_none() || self.translation.is_some() || self.panel_open() {
+        if self.focused.is_none() || self.panel_open() {
             return;
         }
         if self.open_panel() {
@@ -47,17 +45,7 @@ impl Router {
         true
     }
 
-    /// 快捷键：没在组句时打开面板停在翻译组。翻译不可用时不开，返回 `false`。
-    pub(in crate::dispatch) fn open_translate_panel(&mut self) -> bool {
-        if !self.engine.open_translate_panel() {
-            tracing::info!("translate panel unavailable: cloud translation is off");
-            return false;
-        }
-        self.load_panel();
-        true
-    }
-
-    /// 格子换成当前分类的条目，高亮回到第一格。翻译组没有格子（空着占位），框里的候选是组句的。
+    /// 格子换成当前分类的条目，高亮回到第一格。
     fn load_panel(&mut self) {
         self.panel = self
             .engine
@@ -112,17 +100,7 @@ impl Router {
             PanelMouse::Section(section) => {
                 self.switch_panel(|panel| panel.select_section(section))
             }
-            PanelMouse::Caret { position, extend } => {
-                self.engine.place_panel_cursor(position, extend)
-            }
-            PanelMouse::Candidate(offset) => {
-                let first = self.highlight / self.config.page_size * self.config.page_size;
-                if !self.pick_into_box(first + offset) {
-                    return;
-                }
-                self.recompose();
-                true
-            }
+            PanelMouse::Caret { .. } | PanelMouse::Candidate(_) => false,
             PanelMouse::Close => {
                 self.close_panel();
                 self.recompose();
@@ -158,7 +136,6 @@ impl Router {
         let grid = self.panel.as_ref()?;
         let groups = panel.groups();
         let (sections, section) = panel.group_sections();
-        let translate = (panel.group() == PanelGroup::Translate).then(|| self.box_frame(panel));
         Some(PanelFrame {
             groups: groups.iter().map(|g| g.label().to_owned()).collect(),
             group: groups.iter().position(|g| *g == panel.group()).unwrap_or(0),
@@ -169,28 +146,9 @@ impl Router {
             highlight: grid.highlight_in_view(),
             footer: grid.footer(),
             appearance: self.config.appearance,
-            translate,
+            translate: None,
             locale: self.glyph_locale(),
         })
-    }
-
-    /// 翻译框：原文、还在打的拼音与高亮所在那一页候选。
-    fn box_frame(&self, panel: &SymbolPanel) -> PanelTranslate {
-        let size = self.config.page_size.max(1);
-        let first = self.highlight / size * size;
-        PanelTranslate {
-            source: panel.translate_source().to_owned(),
-            cursor: panel.translate_cursor(),
-            selection: panel.translate_selection(),
-            placeholder: panel.translate_placeholder().to_owned(),
-            composing: self.engine.composition().text().to_owned(),
-            candidates: (first..first + size)
-                .map_while(|index| self.layout_candidate(index))
-                .map(|candidate| candidate.text)
-                .collect(),
-            highlight: self.highlight - first,
-            status: panel.translate_line(),
-        }
     }
 
     /// 面板开着时画面板（不画候选窗）；没变就不重画。没有光标矩形（从菜单打开）时由 UI 摆在鼠标旁。

@@ -2,7 +2,7 @@
 
 use qingjian_core::TraditionalVariant;
 
-/// 越南语、英文这类拉丁字母的输入算在中文那一侧：画的汉字只有「中」「英」「越」这类状态字，跟简繁设置走。
+/// 英文这类拉丁字母的输入算在中文那一侧：画的汉字只有「中」「英」这类状态字，跟简繁设置走。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypedText {
     /// 中文，按简繁输出挑字形。

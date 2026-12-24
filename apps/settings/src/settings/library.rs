@@ -1,13 +1,11 @@
-//! 词库导入完成后的收尾，升级后补下词库。
+//! 词库导入完成后的收尾。
 
-use qingjian_download::Item;
 use qingjian_platform::code_schemes::WUBI86;
 
 use super::Settings;
 
 #[cfg(not(windows))]
 use crate::i18n::tr;
-use crate::jobs::download::notify;
 use crate::jobs::import::{CodeTarget, Report};
 use crate::library::{Kind, Library};
 
@@ -63,25 +61,4 @@ impl Settings {
         let _ = started;
     }
 
-    /// 升级后要补下的词库全部排进下载队列（已经在下、在排的不重复加）。词库清单到手时调；
-    /// 失败的这次不重试，下次打开设置再排。
-    pub(super) fn restore_next(&mut self) {
-        let index = self.dict_index.state().items;
-        for entry in self.restore.pending(&self.config, &self.library, &index) {
-            if self
-                .download
-                .stage_of(&Item::Dict(entry.id.clone()))
-                .is_some()
-            {
-                continue;
-            }
-            tracing::info!(id = entry.id, "restoring dictionary after upgrade");
-            if let Err(error) = self
-                .download
-                .start(entry.target(), notify(self.waker.clone()))
-            {
-                tracing::warn!(id = entry.id, %error, "restore download not started");
-            }
-        }
-    }
 }

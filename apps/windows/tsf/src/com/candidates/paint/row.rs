@@ -147,7 +147,7 @@ pub(crate) fn from_candidate(
         text: candidate.text.clone(),
         code,
         annotation,
-        cloud: candidate.kind == CandidateKind::Cloud,
+        cloud: false,
     }
 }
 

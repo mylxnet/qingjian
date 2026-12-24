@@ -42,21 +42,9 @@ pub struct ShortcutConfig {
     /// macOS：回车优先上屏高亮候选的第一条非中文译词；没有可用译词时仍走原回车逻辑。
     pub enter_translation: bool,
 
-    /// 把应用里选中的文字译成学习语言（需要云服务开着）。
-    pub translate_selection: KeyCombo,
-
-    /// 组句中按需调用 AI（缺省 Ctrl+Alt+J，macOS 是 ⌃⌥J）。
-    pub predict: KeyCombo,
-
-    /// 没在打字时打开符号面板的翻译组（缺省 Ctrl+Alt+Y，macOS 是 ⌃⌥Y；需要云服务开着）。
-    pub translate_panel: KeyCombo,
-
     /// 组句中按这个键，朗读当前高亮的候选；缺省不绑定，要在设置里或配置里显式指定才生效，空串关闭。
     #[serde(with = "super::optional_key_combo")]
     pub pronounce: Option<KeyCombo>,
-
-    /// 呼出剪贴板面板（实验功能，Windows 用），见 [`super::ClipboardConfig`]。
-    pub clipboard: KeyCombo,
 
     /// 在简体与上次用的繁体字形之间切换（Windows 用），空串禁用（缺省），例如 `ctrl+shift+f`。
     /// 缺省不开：只要青简是当前输入法，这个组合在所有应用里都会被拿走，编辑器的「在文件中查找」也用它。
@@ -104,17 +92,6 @@ impl Default for ShortcutConfig {
         let (translation, translation_second) = (Modifiers::CONTROL, Modifiers::SHIFT_CONTROL);
         #[cfg(not(windows))]
         let (translation, translation_second) = (Modifiers::OPTION, Modifiers::SHIFT_OPTION);
-        #[cfg(not(any(windows, target_os = "macos")))]
-        let translate_selection = KeyCombo {
-            modifiers: Modifiers {
-                option: true,
-                shift: true,
-                ..Modifiers::default()
-            },
-            key: 't',
-        };
-        #[cfg(any(windows, target_os = "macos"))]
-        let translate_selection = KeyCombo::TRANSLATE_DEFAULT;
         Self {
             mode: ModeKeys::default(),
             switch_mode: SwitchKeys::default(),
@@ -125,11 +102,7 @@ impl Default for ShortcutConfig {
             translation,
             translation_second,
             enter_translation: false,
-            translate_selection,
-            predict: KeyCombo::PREDICT_DEFAULT,
-            translate_panel: KeyCombo::TRANSLATE_PANEL_DEFAULT,
             pronounce: None,
-            clipboard: KeyCombo::CLIPBOARD_DEFAULT,
             toggle_traditional: None,
             single_chars: Some(KeyCombo::SINGLE_CHARS_DEFAULT),
             next_word: Some(KeyCombo::NEXT_WORD_DEFAULT),

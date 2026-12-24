@@ -1,7 +1,6 @@
 //! 侧栏的各页，顺序与名字见 docs/design/settings.md。
 
 use crate::i18n::tr;
-use crate::support::Feature;
 use crate::view::icons::Glyph;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -13,16 +12,13 @@ pub enum PageId {
     Shortcuts,
     Phrases,
     Dictionaries,
-    Cloud,
-    Stats,
     Vocabulary,
     Advanced,
-    Experimental,
     About,
 }
 
 impl PageId {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 10] = [
         Self::Input,
         Self::Candidates,
         Self::Language,
@@ -30,19 +26,14 @@ impl PageId {
         Self::Shortcuts,
         Self::Phrases,
         Self::Dictionaries,
-        Self::Cloud,
-        Self::Stats,
         Self::Vocabulary,
         Self::Advanced,
-        Self::Experimental,
         Self::About,
     ];
 
-    /// 这个平台的侧栏有这一页（实验功能只在做了的平台出现）。
+    /// 这个平台的侧栏有这一页。
     pub fn shown(self) -> bool {
-        self != Self::Experimental
-            || Feature::ExperimentalModels.here()
-            || Feature::Clipboard.here()
+        true
     }
 
     pub fn label(self) -> &'static str {
@@ -54,11 +45,8 @@ impl PageId {
             Self::Shortcuts => tr("page.shortcuts"),
             Self::Phrases => tr("page.phrases"),
             Self::Dictionaries => tr("page.dictionaries"),
-            Self::Cloud => tr("page.cloud"),
-            Self::Stats => tr("page.stats"),
             Self::Vocabulary => tr("page.vocabulary"),
             Self::Advanced => tr("page.advanced"),
-            Self::Experimental => tr("page.experimental"),
             Self::About => tr("page.about"),
         }
     }
@@ -72,11 +60,8 @@ impl PageId {
             Self::Shortcuts => Glyph::Command,
             Self::Phrases => Glyph::Phrases,
             Self::Dictionaries => Glyph::Dictionary,
-            Self::Cloud => Glyph::Cloud,
-            Self::Stats => Glyph::Stats,
             Self::Vocabulary => Glyph::Vocabulary,
             Self::Advanced => Glyph::Advanced,
-            Self::Experimental => Glyph::Experimental,
             Self::About => Glyph::About,
         }
     }

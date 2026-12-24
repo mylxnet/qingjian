@@ -5,8 +5,6 @@ use qingjian_platform::protocol::{
     SESSION_OPENED_SINCE, ServerMessage, SessionId,
 };
 
-use std::time::Instant;
-
 use super::Router;
 use super::key::Effect;
 use super::session::SessionInfo;
@@ -40,7 +38,6 @@ impl Router {
                         app,
                         private: false,
                         english: None,
-                        vietnamese: None,
                         protocol,
                     },
                 );
@@ -67,23 +64,13 @@ impl Router {
                 Some(ServerMessage::Committed { session, text })
             }
             ClientMessage::Surrounding { session, text } => {
-                tracing::trace!(?session, chars = text.chars().count(), "收到光标前文");
-                self.set_surrounding(session, text);
+                tracing::trace!(?session, chars = text.chars().count(), "收到光标前文（精简版不使用）");
                 None
             }
             ClientMessage::Privacy { session, private } => {
                 tracing::debug!(?session, private, "输入框私密状态");
                 self.set_privacy(session, private);
                 None
-            }
-            ClientMessage::Selection {
-                session,
-                request,
-                text,
-                rect,
-            } => {
-                self.note_ime_activity();
-                Some(self.handle_selection(session, request, text, rect))
             }
             ClientMessage::PositionCandidates { session, rect } => {
                 self.position_candidates(session, rect);
@@ -99,21 +86,15 @@ impl Router {
                 None
             }
             ClientMessage::HideCandidates { session } => {
-                // 组句在 DLL 侧结束（应用终止组句 / 翻译评审失焦）：只收窗口；缓冲留给下一键的 Commit 清。
+                // 组句在 DLL 侧结束（应用终止组句 / 失焦）：只收窗口；缓冲留给下一键的 Commit 清。
                 if self.focused == Some(session) {
-                    self.end_translation();
-                    self.cancel_prediction();
                     self.hide_candidate_window();
                 }
                 None
             }
-            ClientMessage::ModeChanged {
-                session,
-                english,
-                vietnamese,
-            } => {
-                tracing::debug!(?session, english, vietnamese, "输入模式");
-                self.handle_mode_changed(session, english, vietnamese);
+            ClientMessage::ModeChanged { session, english } => {
+                tracing::debug!(?session, english, "输入模式");
+                self.handle_mode_changed(session, english);
                 None
             }
             ClientMessage::SyncMode { session } => {
@@ -122,7 +103,6 @@ impl Router {
                 Some(ServerMessage::ModeSync {
                     session,
                     english: Some(self.english),
-                    vietnamese: Some(self.vietnamese_mode),
                     input: self.input_settings(session),
                     indicator: self.indicator_state(),
                 })
@@ -168,12 +148,8 @@ impl Router {
         self.pending_caret = None;
         self.notice = None;
         self.candidates.close_menu();
-        if self.translation.is_some() {
-            return self.handle_translation_review(session, &event);
-        }
         // 发音快捷键（`[shortcut] pronounce`，缺省不绑定）取当前高亮的候选词。只在组句且有候选时
-        // 接管，其余时候照常往下分派（没在组句的键归应用）。译文是英文词且能查到音标就按译文发音，
-        // 否则按候选自己的音标发音；都没有只记日志，不改组句。
+        // 接管，其余时候照常往下分派（没在组句的键归应用）。精简版去掉语音朗读，只记日志，不改组句。
         if let Some(combo) = self.config.pronounce.filter(|combo| combo.matches(&event))
             && self.composing()
             && let Some(candidate) = self.layout_candidate(self.highlight)
@@ -193,15 +169,6 @@ impl Router {
                 ?own_ipa,
                 "pronounce shortcut {name}: candidate translation and IPA"
             );
-            // 有音标的优先：译文是英文词就读译文，否则读候选自己（英文候选）
-            let word = translated
-                .filter(|_| translated_ipa.is_some())
-                .or_else(|| own_ipa.is_some().then_some(candidate.text.as_str()));
-            if let Some(word) = word {
-                crate::speech::speak(word);
-            } else {
-                tracing::info!("pronounce shortcut {name}: no IPA, not speaking");
-            }
             return ServerMessage::KeyResult {
                 session,
                 outcome: KeyOutcome::Consumed,
@@ -209,48 +176,11 @@ impl Router {
                 frame: self.current_frame(),
                 english: None,
                 caret: None,
-            };
-        }
-        if self.engine.composition().is_empty()
-            && !self.panel_open()
-            && self.matches_translate_panel_combo(&event)
-            && self.open_translate_panel()
-        {
-            tracing::debug!(?session, "translate panel opened by shortcut");
-            let shown = self.self_drawn_frame();
-            self.reconcile_candidates(&shown);
-            return ServerMessage::KeyResult {
-                session,
-                outcome: KeyOutcome::Consumed,
-                commit: None,
-                frame: self.current_frame(),
-                english: None,
-                caret: None,
-            };
-        }
-        if self.config.cloud_enabled
-            && self.engine.composition().is_empty()
-            && !self.panel_open()
-            && self.engine.prediction_enabled()
-            && self.matches_translate_combo(&event)
-        {
-            self.selection_seq += 1;
-            self.pending_selection = Some(self.selection_seq);
-            tracing::debug!(
-                ?session,
-                request = self.selection_seq,
-                "翻译选中文字：请 DLL 读选区"
-            );
-            return ServerMessage::RequestSelection {
-                session,
-                request: self.selection_seq,
             };
         }
         let (commit, outcome) = match self.apply_key(&event) {
             Effect::Changed(commit) => {
-                if !event.modifiers.vietnamese_mode {
-                    self.recompose();
-                }
+                self.recompose();
                 (commit, KeyOutcome::Consumed)
             }
             Effect::Navigated => (None, KeyOutcome::Consumed),
@@ -263,8 +193,6 @@ impl Router {
         };
         // 选词没选完一段拼音时 Core 把词留在组句里、上屏文本是空串：不让 DLL 结束组句
         let commit = commit.filter(|text| !text.is_empty());
-        self.poll_prediction();
-        self.engine.tick_panel_translation(Instant::now());
         // 自绘窗吃未降级的帧；发给 DLL 的那份按老协议降级（见 composed 的 current_frame）
         let shown = self.self_drawn_frame();
         self.reconcile_candidates(&shown);
@@ -278,16 +206,10 @@ impl Router {
         }
     }
 
-    /// 云联想轮询：聚焦会话拉一次异步结果回最新一帧，否则回空帧。释义兜底与本地整句模型也借这个节拍收。
+    /// 轮询：聚焦会话回最新一帧，否则回空帧。
     fn handle_poll(&mut self, session: SessionId) -> ServerMessage {
         self.tick();
-        let learned = self.engine.poll_glosses();
-        if learned > 0 {
-            tracing::info!(learned, "释义兜底写入个人释义表");
-        }
         let frame = if self.focused == Some(session) {
-            self.poll_prediction();
-            self.engine.tick_panel_translation(Instant::now());
             let shown = self.self_drawn_frame();
             self.reconcile_candidates(&shown);
             self.current_frame()

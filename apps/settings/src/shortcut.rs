@@ -10,14 +10,8 @@ use crate::support::Feature;
 pub enum Shortcut {
     Translation,
     TranslationSecond,
-    TranslateSelection,
-    Predict,
     /// 组句时朗读当前高亮的候选（Windows 用系统语音）。
     Pronounce,
-    /// 没在打字时打开符号面板的翻译组。
-    TranslatePanel,
-    /// 呼出剪贴板面板（全局快捷键）。
-    Clipboard,
     /// 辅码触发键（单个符号，不带修饰键）。
     AuxCodeKey,
     /// 双拼直接辅码聚拢键（单个符号，不带修饰键）。
@@ -40,14 +34,10 @@ pub enum Shortcut {
 
 impl Shortcut {
     #[cfg(test)]
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 12] = [
         Self::Translation,
         Self::TranslationSecond,
-        Self::TranslateSelection,
-        Self::Predict,
         Self::Pronounce,
-        Self::TranslatePanel,
-        Self::Clipboard,
         Self::AuxCodeKey,
         Self::AuxCodeGatherKey,
         Self::CommitCandidate,
@@ -63,11 +53,7 @@ impl Shortcut {
         match self {
             Self::Translation => tr("shortcut.translation"),
             Self::TranslationSecond => tr("shortcut.translation_second"),
-            Self::TranslateSelection => tr("shortcut.translate_selection"),
-            Self::Predict => tr("shortcut.predict"),
             Self::Pronounce => tr("shortcut.pronounce"),
-            Self::TranslatePanel => tr("shortcut.translate_panel"),
-            Self::Clipboard => tr("shortcut.clipboard"),
             Self::AuxCodeKey => tr("shortcut.aux_code_key"),
             Self::AuxCodeGatherKey => tr("shortcut.aux_code_gather_key"),
             Self::CommitCandidate => tr("shortcut.commit_candidate"),
@@ -85,11 +71,7 @@ impl Shortcut {
         match self {
             Self::Translation => ("shortcut", "translation"),
             Self::TranslationSecond => ("shortcut", "translation_second"),
-            Self::TranslateSelection => ("shortcut", "translate_selection"),
-            Self::Predict => ("shortcut", "predict"),
             Self::Pronounce => ("shortcut", "pronounce"),
-            Self::TranslatePanel => ("shortcut", "translate_panel"),
-            Self::Clipboard => ("shortcut", "clipboard"),
             Self::AuxCodeKey => ("general", "aux_code_key"),
             Self::AuxCodeGatherKey => ("general", "aux_code_gather_key"),
             Self::CommitCandidate => ("shortcut", "commit_candidate"),
@@ -106,14 +88,9 @@ impl Shortcut {
     pub fn prompt(self) -> &'static str {
         match self {
             Self::Translation | Self::TranslationSecond => tr("shortcut.prompt_digit"),
-            Self::TranslateSelection
-            | Self::Predict
-            | Self::Pronounce
-            | Self::TranslatePanel
-            | Self::Clipboard
-            | Self::SingleChars
-            | Self::NextWord
-            | Self::PickChar => tr("shortcut.prompt_combo"),
+            Self::Pronounce | Self::SingleChars | Self::NextWord | Self::PickChar => {
+                tr("shortcut.prompt_combo")
+            }
             Self::AuxCodeKey | Self::AuxCodeGatherKey | Self::SelectSecond | Self::SelectThird => {
                 tr("shortcut.prompt_symbol")
             }
@@ -128,11 +105,7 @@ impl Shortcut {
         match self {
             Self::Translation => digits(first),
             Self::TranslationSecond => digits(second),
-            Self::TranslateSelection => combo_label(shortcut.translate_selection),
-            Self::Predict => combo_label(shortcut.predict),
             Self::Pronounce => shortcut.pronounce.map_or_else(String::new, combo_label),
-            Self::TranslatePanel => combo_label(shortcut.translate_panel),
-            Self::Clipboard => combo_label(shortcut.clipboard),
             Self::AuxCodeKey => config.general.aux_code_key().to_string(),
             Self::AuxCodeGatherKey => config.general.aux_code_gather_key().to_string(),
             Self::CommitCandidate => shortcut.commit_candidate.label(),
@@ -161,16 +134,8 @@ impl Shortcut {
         }
     }
 
-    /// 录下的全局快捷键被别的程序占着。与现在的相同时不算：多半是剪贴板自己占着。
+    /// 录下的全局快捷键被别的程序占着（精简版没有全局快捷键，恒为 false）。
     pub fn taken(self, value: &str, config: &Config) -> bool {
-        #[cfg(windows)]
-        if self == Self::Clipboard
-            && let Ok(combo) = value.parse::<KeyCombo>()
-            && combo != config.shortcut.clipboard
-        {
-            return !crate::system::hotkey::combo_available(combo);
-        }
-        #[cfg(not(windows))]
         let _ = (value, config);
         false
     }
@@ -178,11 +143,7 @@ impl Shortcut {
     /// 组合键那几项现在的值；不用组合键的项取不到。发音可以关掉，所以这里也是 `Option`。
     fn combo(self, config: &Config) -> Option<KeyCombo> {
         match self {
-            Self::TranslateSelection => Some(config.shortcut.translate_selection),
-            Self::Predict => Some(config.shortcut.predict),
             Self::Pronounce => config.shortcut.pronounce,
-            Self::TranslatePanel => Some(config.shortcut.translate_panel),
-            Self::Clipboard => Some(config.shortcut.clipboard),
             Self::SingleChars => Some(
                 config
                     .shortcut
@@ -333,40 +294,6 @@ impl Shortcut {
                 }
                 Ok(key.key_string())
             }
-            Self::Clipboard => {
-                let key = match &press.key {
-                    KeyCode::Character(text) => {
-                        single(text).filter(|key| key.is_ascii_alphanumeric() || *key == '.')
-                    }
-                    _ => None,
-                }
-                .ok_or(tr("shortcut.need_combo"))?;
-                // 全局生效：只按一个修饰键的组合（Ctrl + V 这类）一占，所有程序里都用不了了
-                let held = [
-                    modifiers.control,
-                    modifiers.shift,
-                    modifiers.option,
-                    modifiers.command,
-                ];
-                if held.iter().filter(|on| **on).count() < 2 {
-                    return Err(tr("shortcut.need_two_modifiers").to_owned());
-                }
-                let combo = KeyCombo {
-                    modifiers,
-                    key: key.to_ascii_lowercase(),
-                };
-                for other in [
-                    Self::TranslateSelection,
-                    Self::Predict,
-                    Self::Pronounce,
-                    Self::TranslatePanel,
-                ] {
-                    if other.combo(config) == Some(combo) {
-                        return Err(tr_args("shortcut.clash", &[("other", &other.title())]));
-                    }
-                }
-                Ok(combo.key_string())
-            }
             Self::SingleChars | Self::NextWord | Self::PickChar => {
                 let key = match &press.key {
                     KeyCode::Character(text) => {
@@ -382,13 +309,7 @@ impl Shortcut {
                     modifiers,
                     key: key.to_ascii_lowercase(),
                 };
-                for other in [
-                    Self::TranslateSelection,
-                    Self::Predict,
-                    Self::Pronounce,
-                    Self::TranslatePanel,
-                    Self::Clipboard,
-                ] {
+                for other in [Self::Pronounce] {
                     if other.combo(config) == Some(combo) {
                         return Err(tr_args("shortcut.clash", &[("other", &other.title())]));
                     }
@@ -426,11 +347,11 @@ impl Shortcut {
                 }
                 Ok(combo.key_string())
             }
-            Self::TranslateSelection | Self::Predict | Self::Pronounce | Self::TranslatePanel => {
+            Self::Pronounce => {
                 let key = match &press.key {
-                    KeyCode::Character(text) => single(text).filter(|key| {
-                        key.is_ascii_alphanumeric() || (self == Self::Predict && *key == '.')
-                    }),
+                    KeyCode::Character(text) => {
+                        single(text).filter(|key| key.is_ascii_alphanumeric())
+                    }
                     _ => None,
                 }
                 .ok_or(tr("shortcut.need_combo"))?;
@@ -441,20 +362,9 @@ impl Shortcut {
                     modifiers,
                     key: key.to_ascii_lowercase(),
                 };
-                if Feature::Clipboard.here() && config.shortcut.clipboard == combo {
-                    let other = Self::Clipboard.title();
-                    return Err(tr_args("shortcut.clash", &[("other", &other)]));
-                }
-                if let Some(other) = [
-                    Self::TranslateSelection,
-                    Self::Predict,
-                    Self::Pronounce,
-                    Self::TranslatePanel,
-                    Self::SingleChars,
-                    Self::NextWord,
-                ]
-                .into_iter()
-                .find(|other| *other != self && other.combo(config) == Some(combo))
+                if let Some(other) = [Self::SingleChars, Self::NextWord]
+                    .into_iter()
+                    .find(|other| other.combo(config) == Some(combo))
                 {
                     return Err(tr_args("shortcut.clash", &[("other", &other.title())]));
                 }
@@ -581,17 +491,8 @@ mod tests {
     }
 
     #[test]
-    fn translate_selection_needs_a_letter_and_aux_key_a_symbol() {
+    fn aux_key_takes_a_bare_symbol() {
         let config = Config::default();
-        assert_eq!(
-            Shortcut::TranslateSelection.accept(&press("T", alt()), &config),
-            Ok("option+t".to_owned())
-        );
-        assert!(
-            Shortcut::TranslateSelection
-                .accept(&press("t", Held::default()), &config)
-                .is_err()
-        );
         assert_eq!(
             Shortcut::AuxCodeKey.accept(&press("/", Held::default()), &config),
             Ok("/".to_owned())
@@ -672,65 +573,9 @@ mod tests {
             Shortcut::Pronounce.accept(&press("p", ctrl_alt), &config),
             Ok("control+option+p".to_owned())
         );
-        // 缺省预测键是 Ctrl+Alt+J，不能重
         assert!(
             Shortcut::Pronounce
-                .accept(&press("j", ctrl_alt), &config)
-                .is_err()
-        );
-    }
-
-    #[test]
-    fn clipboard_hotkey_needs_two_modifiers_and_must_not_clash() {
-        bamboo_slip_i18n::pin_locale("zh-Hans");
-        let config = Config::default();
-        let ctrl_alt = Held {
-            control: true,
-            alt: true,
-            ..Held::default()
-        };
-        assert_eq!(
-            Shortcut::Clipboard.accept(&press("K", ctrl_alt), &config),
-            Ok("control+option+k".to_owned())
-        );
-        for held in [
-            Held::default(),
-            Held {
-                control: true,
-                ..Held::default()
-            },
-            Held {
-                shift: true,
-                ..Held::default()
-            },
-        ] {
-            assert!(
-                Shortcut::Clipboard
-                    .accept(&press("v", held), &config)
-                    .is_err()
-            );
-        }
-        assert_eq!(
-            Shortcut::Clipboard.accept(&press("j", ctrl_alt), &config),
-            Err(format!("跟「{}」重复了", Shortcut::Predict.title()))
-        );
-    }
-
-    #[test]
-    fn prediction_recorder_accepts_modified_letters_and_period() {
-        let config = Config::default();
-        assert_eq!(Shortcut::Predict.config_key(), ("shortcut", "predict"));
-        assert_eq!(
-            Shortcut::Predict.accept(&press("J", alt()), &config),
-            Ok("option+j".to_owned())
-        );
-        assert_eq!(
-            Shortcut::Predict.accept(&press(".", alt()), &config),
-            Ok("option+.".to_owned())
-        );
-        assert!(
-            Shortcut::Predict
-                .accept(&press("j", Held::default()), &config)
+                .accept(&press("p", Held::default()), &config)
                 .is_err()
         );
     }

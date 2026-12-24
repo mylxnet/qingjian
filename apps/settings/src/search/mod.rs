@@ -176,10 +176,10 @@ mod tests {
     fn titles_rank_before_control_words_before_details_and_duplicates_collapse() {
         let mut search = Search {
             index: Some(vec![
-                entry(PageId::Cloud, "启用", Some("打字时向云端要候选")),
+                entry(PageId::Vocabulary, "启用", Some("打字时向云端要候选")),
                 entry(PageId::Input, "云端词", None),
-                entry(PageId::Cloud, "云端词", None),
-                entry(PageId::Cloud, "云端词", Some("重复登记")),
+                entry(PageId::Vocabulary, "云端词", None),
+                entry(PageId::Vocabulary, "云端词", Some("重复登记")),
                 Entry {
                     keywords: vec!["云端模型".to_owned()],
                     ..entry(PageId::Candidates, "联想", None)
@@ -198,9 +198,9 @@ mod tests {
             found,
             [
                 (PageId::Input, "云端词"),
-                (PageId::Cloud, "云端词"),
+                (PageId::Vocabulary, "云端词"),
                 (PageId::Candidates, "联想"),
-                (PageId::Cloud, "启用")
+                (PageId::Vocabulary, "启用")
             ]
         );
         let snippets: Vec<Option<&str>> = search

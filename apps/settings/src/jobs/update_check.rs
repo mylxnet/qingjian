@@ -1,4 +1,4 @@
-//! 「立即检查」更新：在自己的线程里查（下载索引、验签、写 `update.json`），查完叫醒窗口。
+//! 「立即检查」更新：在自己的线程里查（读 GitHub Releases、写 `update.json`），查完叫醒窗口。
 //! 自动检查由输入法每天做，结果也在 `update.json`，这里打开时读一次。
 
 use std::path::PathBuf;

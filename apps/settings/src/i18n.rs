@@ -1,16 +1,10 @@
-//! 设置程序的界面文案：`locales/` 下每种语言一份，键按页面分节；界面语言是 `[general] ui_language`。
+//! 设置程序的界面文案：精简版只保留简体中文一份（`locales/zh-Hans.toml`），键按页面分节。
 
 use std::fmt::Display;
 
 bamboo_slip_i18n::catalog! {
     pub static CATALOG = {
         "zh-Hans" => "../locales/zh-Hans.toml",
-        "zh-Hant" => "../locales/zh-Hant.toml",
-        "en" => "../locales/en.toml",
-        "ja" => "../locales/ja.toml",
-        "es" => "../locales/es.toml",
-        "vi" => "../locales/vi.toml",
-        "de" => "../locales/de.toml",
     };
 }
 

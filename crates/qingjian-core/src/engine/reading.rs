@@ -11,15 +11,12 @@ const MAX_WORD_CHARS: usize = 8;
 
 impl Engine {
     /// 候选逐音节的带调拼音（`["gān", "gà"]`），给拼音行用（[`crate::Query::window_segments`]）。
-    /// 开关关着、注音与九宫格（拼音行不是拼音）、不是中文 / 整句 / 云端词、字数与音节数对不上的不给。
+    /// 开关关着、注音与九宫格（拼音行不是拼音）、不是中文 / 整句、字数与音节数对不上的不给。
     pub fn toned_syllables(&self, candidate: &Candidate) -> Option<Vec<String>> {
         if !self.show_tones
             || self.zhuyin
             || self.nine_key
-            || !matches!(
-                candidate.kind,
-                CandidateKind::Chinese | CandidateKind::Sentence | CandidateKind::Cloud
-            )
+            || !matches!(candidate.kind, CandidateKind::Chinese | CandidateKind::Sentence)
         {
             return None;
         }

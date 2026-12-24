@@ -275,55 +275,9 @@ fn main() -> ExitCode {
     engine.set_shuangpin_raw_window(config.general.shuangpin_raw_window);
     engine.set_shuangpin_full_pinyin(config.general.shuangpin_full_pinyin);
     engine.set_hold_selections(config.general.hold_selections);
-    engine.set_context_memory(config.model.context_memory_seconds);
     engine.log_session(env!("CARGO_PKG_VERSION"), "windows");
-    let usage_path = user
-        .as_ref()
-        .map(|user| user.records().join(qingjian_predict::API_USAGE_FILE));
-    qingjian_windows_server::clipboard_process::sync(config.clipboard.enabled);
-    dispatch::attach_cloud(&mut engine, &config.predict, usage_path);
     let router_config = RouterConfig::from(&config);
     let mut router = Router::new(engine, router_config.clone());
-    let vietnamese_words = generated(&root, "vietnamese.qj").and_then(|path| {
-        match qingjian_dictionary::WordList::from_path(&path) {
-            Ok(words) => Some(words),
-            Err(error) => {
-                tracing::warn!(%error, path = %path.display(), "vietnamese word list unreadable");
-                None
-            }
-        }
-    });
-    router.set_vietnamese_words(vietnamese_words);
-    let vietnamese_glossary = generated(&root, "vietnamese-chinese.qj").and_then(|path| {
-        match qingjian_translate::Glossary::from_path(Language::Chinese, &path) {
-            Ok(bundled) => {
-                let personal = user.as_ref().map_or_else(
-                    || qingjian_translate::PersonalGlossary::in_memory(Language::Chinese),
-                    |user| {
-                        qingjian_translate::PersonalGlossary::open(
-                            Language::Chinese,
-                            user.learning().join("user-glossary-input-vi-zh.tsv"),
-                        )
-                    },
-                );
-                Some(qingjian_translate::LayeredTranslator::new(
-                    bundled, personal,
-                ))
-            }
-            Err(error) => {
-                tracing::warn!(%error, path = %path.display(), "vietnamese-chinese glossary unreadable");
-                None
-            }
-        }
-    });
-    router.set_vietnamese_glossary(vietnamese_glossary);
-    router.configure_local_model(
-        dispatch::ModelDirs {
-            downloaded: user.as_ref().map(UserDirs::models),
-            bundled_root: root.clone(),
-        },
-        &config.model,
-    );
     router.configure_schemes(&config, dispatch::find_bundled_schemes(&root));
     if let Some(path) = config_path() {
         router.watch_config(
@@ -349,9 +303,6 @@ fn main() -> ExitCode {
         appearance = router_config.appearance.key(),
         scheme = %router.scheme_name(),
         fuzzy = config.fuzzy.any(),
-        cloud = config.predict.enabled,
-        model = config.model.name.key(),
-        model_enabled = config.model.enabled,
         sessions = router.session_count(),
         "Qingjian Windows Server ready"
     );

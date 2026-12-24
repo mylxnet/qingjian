@@ -20,7 +20,7 @@ impl Router {
         let Some(session) = self.click_session() else {
             return;
         };
-        if self.translation.is_some() || !self.composing() {
+        if !self.composing() {
             return;
         }
         let text = match target {
@@ -43,7 +43,7 @@ impl Router {
 
     /// 点翻页箭头或滚轮翻页：和翻页键一样走 `page`，只重画候选窗，组句文字不变、不用告诉 DLL。
     pub fn handle_page_turn(&mut self, step: isize) {
-        if self.focused.is_none() || self.translation.is_some() || !self.composing() {
+        if self.focused.is_none() || !self.composing() {
             return;
         }
         self.page(step);

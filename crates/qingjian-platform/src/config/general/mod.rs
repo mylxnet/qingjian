@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::scheme::Scheme;
 use super::{
     Appearance, CandidateRenderer, EmojiCount, FontSize, KeyHintMode, LayoutMode,
-    LegacyTraditional, LogLevel, NumpadDigit, PreeditMode, ShiftLetter, ThirdInputMethod,
+    LegacyTraditional, LogLevel, NumpadDigit, PreeditMode, ShiftLetter,
 };
 use crate::code_schemes::{self, WUBI86};
 
@@ -172,9 +172,6 @@ pub struct GeneralConfig {
     /// macOS（勾了「单击 Shift」时按 bundle identifier）与 Windows（按 exe 名）：按应用记住中英状态，仅保存在本次运行期间。
     pub remember_mode_per_app: bool,
 
-    /// 连按两次 Shift 时切换到的第三输入法；缺省关。当前先保存用户选择，运行时接入随第三输入法实现补上。
-    pub double_shift_input: ThirdInputMethod,
-
     /// 中文模式下不在组句时敲的标点转成全角（`，。？！` 等，数字后的 `.` 保持半角）。
     /// Windows 悬浮状态条上可点切换；macOS 在偏好设置中选择默认模式。
     pub full_width_punctuation: bool,
@@ -277,10 +274,6 @@ pub struct GeneralConfig {
     /// 简繁快捷键切回繁体时用的字形，快捷键切到简体时记下切走前那一档；读法见 [`Self::last_traditional`]。
     pub last_traditional: String,
 
-    /// 设置程序等界面用的语言（`zh-Hans`、`en`、`vi`…），`system` 跟随系统，空串是缺省的简体中文；读用 [`Self::ui_locale`]。
-    /// 只管界面文字，不影响打字与译文。
-    pub ui_language: String,
-
     /// 日志级别，缺省 info（不含用户敲的内容）。
     pub log_level: LogLevel,
 
@@ -297,12 +290,6 @@ pub struct GeneralConfig {
     /// 是否在菜单栏显示「中 / 英」状态项（`NSStatusItem`）。缺省开；只有 macOS 用。
     pub menubar_indicator: bool,
 }
-
-/// 界面语言跟随系统的配置写法。
-pub const UI_LANGUAGE_SYSTEM: &str = "system";
-
-/// 配置里没写界面语言时用的语言。
-pub const UI_LANGUAGE_DEFAULT: &str = "zh-Hans";
 
 impl Default for GeneralConfig {
     fn default() -> Self {
@@ -346,7 +333,6 @@ impl Default for GeneralConfig {
             english_mode: true,
             default_english: false,
             remember_mode_per_app: false,
-            double_shift_input: ThirdInputMethod::default(),
             full_width_punctuation: true,
             english_full_width_punctuation: false,
             pair_punctuation: !cfg!(target_os = "macos"),
@@ -374,7 +360,6 @@ impl Default for GeneralConfig {
             traditional_variant: TraditionalVariant::Off.key().to_owned(),
             traditional: None,
             last_traditional: String::new(),
-            ui_language: String::new(),
             log_level: LogLevel::default(),
             input_log: true,
             learning: true,
@@ -385,15 +370,6 @@ impl Default for GeneralConfig {
 }
 
 impl GeneralConfig {
-    /// 交给 `bamboo_slip_i18n::set_locale` 的界面语言：没写时简体中文（用户多是系统设成英文的中文用户），`system` 跟随系统（空串）。
-    pub fn ui_locale(&self) -> &str {
-        match self.ui_language.trim() {
-            "" => UI_LANGUAGE_DEFAULT,
-            UI_LANGUAGE_SYSTEM => "",
-            tag => tag,
-        }
-    }
-
     /// 繁体输出：`traditional_variant` 优先；没写时看旧键，`true` 是台湾字形（与 0.2.1 的输出相同），字符串按同一套写法读。
     pub fn traditional(&self) -> TraditionalVariant {
         let key = self.traditional_variant.trim();

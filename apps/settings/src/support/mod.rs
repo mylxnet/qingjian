@@ -47,33 +47,18 @@ pub enum Feature {
     /// 简体与上次用的繁体之间切换输出字形。
     ToggleTraditional,
     SystemTextReplacements,
-    /// 统计页的云服务用量，测试连接也记进去。
-    ApiUsage,
-    /// Windows 的手动云联想与请求节奏设置。
-    CloudRequestControls,
-    /// 上屏的整句翻译后记进生词本（随释义兜底）。
-    VocabularyTranslation,
     /// 双拼键位提示：候选窗旁画键盘。
     KeyHint,
     /// 拼音行按高亮候选显示带调拼音。
     ShowTones,
     /// 长候选里与首选不一样的字用主题差异色标出。
     CandidateDiffHighlight,
-    /// 「实验功能」页：下载、启用知意与含章·通变。
-    ExperimentalModels,
-    /// 知意性能模式里的「自动」档：按供电与低电量状态自动切档。
-    ZhiyiAutoTier,
-    /// 「实验功能」页的青简剪贴板。
-    Clipboard,
     /// v 模式参数里的 `cb` 换成系统剪贴板内容（「快捷键」页）。
     VClipboardArg,
     /// 中文组句中的小键盘数字：选候选还是进组句。
     NumpadDigit,
     /// 双拼候选窗口的拼音行显示敲的键。
     ShuangpinRawWindow,
-
-    /// 没在打字时打开符号面板翻译组的快捷键。
-    TranslatePanel,
 
     /// 组句时切换单字模式的快捷键（#848）。
     SingleChars,
@@ -95,7 +80,7 @@ pub enum Feature {
 
 impl Feature {
     #[cfg(test)]
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 36] = [
         Self::AuxCode,
         Self::Schemes,
         Self::AutoPhrase,
@@ -118,19 +103,12 @@ impl Feature {
         Self::TogglePunctuation,
         Self::ToggleTraditional,
         Self::SystemTextReplacements,
-        Self::ApiUsage,
-        Self::CloudRequestControls,
-        Self::VocabularyTranslation,
         Self::KeyHint,
         Self::ShowTones,
         Self::CandidateDiffHighlight,
-        Self::ExperimentalModels,
-        Self::ZhiyiAutoTier,
-        Self::Clipboard,
         Self::VClipboardArg,
         Self::NumpadDigit,
         Self::ShuangpinRawWindow,
-        Self::TranslatePanel,
         Self::SingleChars,
         Self::NextWord,
         Self::SyllableJump,
@@ -188,20 +166,11 @@ impl Feature {
             Self::ToggleTraditional => [Todo, Yes, Todo],
             // 系统的文本替换只有 macOS 有
             Self::SystemTextReplacements => [Yes, No, No],
-            Self::ApiUsage => [Yes, Yes, Yes],
-            Self::CloudRequestControls => [Yes, Yes, Yes],
-            Self::VocabularyTranslation => [Yes, Yes, Yes],
-            // 符号面板只有 macOS 与 Windows 有
-            Self::TranslatePanel => [Yes, Yes, No],
             Self::KeyHint => [Yes, Yes, Todo],
             // Fcitx 面板与应用里的行内拼音共用一串，还没分开
             Self::ShowTones => [Yes, Yes, Todo],
             // Linux 用 Fcitx 自己的候选面板
             Self::CandidateDiffHighlight => [Yes, Yes, No],
-            // Windows、Linux 的服务进程还没接知意；没有 GPU 时 CPU 上打分要发烫，先只开 macOS（Metal）
-            Self::ExperimentalModels => [Yes, Yes, Todo],
-            Self::ZhiyiAutoTier => [Yes, Todo, Todo],
-            Self::Clipboard => [Yes, Yes, Todo],
             // 壳要注入读系统剪贴板的 `Source`，目前只有 Windows 接了
             Self::VClipboardArg => [Todo, Yes, Todo],
             // 朗读接的是 Windows 的 SAPI
@@ -246,19 +215,12 @@ impl Feature {
             Self::TogglePunctuation => "Ctrl + . 切换全半角标点",
             Self::ToggleTraditional => "Ctrl + Shift + F 切换简繁输出",
             Self::SystemTextReplacements => "也用系统的文本替换",
-            Self::ApiUsage => "云服务用量统计",
-            Self::CloudRequestControls => "按需云联想与请求节奏",
-            Self::VocabularyTranslation => "生词本整句翻译",
             Self::KeyHint => "双拼键位提示",
             Self::ShowTones => "拼音行显示声调",
             Self::CandidateDiffHighlight => "候选差异字高亮",
-            Self::ExperimentalModels => "实验功能（知意、含章·通变）",
-            Self::ZhiyiAutoTier => "知意按电源自动切档",
-            Self::Clipboard => "青简剪贴板",
             Self::VClipboardArg => "v 模式参数 `cb` 读系统剪贴板",
             Self::NumpadDigit => "小键盘数字",
             Self::ShuangpinRawWindow => "双拼候选窗显示按键",
-            Self::TranslatePanel => "打开符号面板的翻译组",
             Self::SingleChars => "组句时切换单字模式",
             Self::NextWord => "组句时按词跳",
             Self::SyllableJump => "按音节首字母跳光标",
@@ -303,14 +265,6 @@ impl Feature {
             Self::TogglePunctuation => &[(PageId::Shortcuts, "shortcuts.punctuation_width")],
             Self::ToggleTraditional => &[(PageId::Shortcuts, "shortcuts.traditional")],
             Self::SystemTextReplacements => &[(PageId::Phrases, "phrases.system_replacements")],
-            Self::CloudRequestControls => &[
-                (PageId::Cloud, "cloud.auto"),
-                (PageId::Cloud, "cloud.debounce"),
-                (PageId::Cloud, "cloud.min_interval"),
-                (PageId::Shortcuts, "shortcut.predict"),
-            ],
-            Self::VocabularyTranslation => &[(PageId::Cloud, "cloud.vocabulary_translation")],
-            Self::TranslatePanel => &[(PageId::Shortcuts, "shortcut.translate_panel")],
             Self::Pronounce => &[(PageId::Shortcuts, "shortcut.pronounce")],
             Self::PickChar => &[(PageId::Shortcuts, "shortcut.pick_char")],
             Self::KeyHint => &[(PageId::Input, "input.key_hint")],
@@ -339,11 +293,7 @@ impl Feature {
             | Self::EnglishPunctuation
             | Self::StatusBar
             | Self::HorizontalGrid
-            | Self::GridPageKeys
-            | Self::ApiUsage
-            | Self::ExperimentalModels
-            | Self::ZhiyiAutoTier
-            | Self::Clipboard => &[],
+            | Self::GridPageKeys => &[],
         }
     }
 }
@@ -379,35 +329,6 @@ mod tests {
         assert_eq!(Feature::Schemes.status(Platform::Linux), Status::Supported);
         assert_eq!(Feature::AuxCode.status(Platform::Linux), Status::Planned);
         assert_eq!(Feature::KeyHint.status(Platform::Linux), Status::Planned);
-    }
-
-    /// `docs/plan/todo.md` 里「设置项的平台缺口」下的条目与表里的「待实现」一一对应。
-    #[test]
-    fn planned_gaps_are_listed_in_todo() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/plan/todo.md");
-        let todo = std::fs::read_to_string(path).unwrap();
-        let listed: Vec<&str> = todo
-            .lines()
-            .skip_while(|line| !line.contains("设置项的平台缺口"))
-            .skip(1)
-            .take_while(|line| line.starts_with("  "))
-            .collect();
-        let expected: Vec<String> = Feature::ALL
-            .iter()
-            .filter_map(|feature| {
-                let platforms: Vec<&str> = Platform::ALL
-                    .iter()
-                    .filter(|platform| feature.status(**platform) == Status::Planned)
-                    .map(|platform| platform.label())
-                    .collect();
-                (!platforms.is_empty())
-                    .then(|| format!("  - [ ] {}：{}", feature.label(), platforms.join("、")))
-            })
-            .collect();
-        assert_eq!(
-            listed, expected,
-            "todo.md 的「设置项的平台缺口」要照 support 表的「待实现」逐条列"
-        );
     }
 
     #[test]

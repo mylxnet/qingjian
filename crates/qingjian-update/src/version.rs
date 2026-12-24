@@ -37,7 +37,7 @@ impl Version {
         Some(Self { core, pre })
     }
 
-    /// 本地开发包（`0.1.3-dev-1a2b3c4`）：不检查更新。
+    /// 本地开发包（`0.1.3-dev-1a2b3c4`）：不检查更新。精简版（`0.4.2-lite`）走自己的 GitHub Releases，照常检查。
     pub fn is_dev(&self) -> bool {
         self.pre.first().is_some_and(|part| part.starts_with("dev"))
     }
@@ -113,6 +113,8 @@ mod tests {
     fn recognizes_dev_builds() {
         assert!(version("0.1.3-dev").is_dev());
         assert!(version("0.1.3-dev-d893e1e+").is_dev());
+        assert!(!version("0.4.1-lite").is_dev());
+        assert!(version("0.4.1-lite") < version("0.4.2-lite"));
         assert!(!version("0.1.4-beta.1").is_dev());
         assert!(!version("0.1.3").is_dev());
     }

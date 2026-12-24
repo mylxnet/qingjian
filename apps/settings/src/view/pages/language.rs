@@ -4,16 +4,15 @@ use bamboo_slip::taffy::{FlexDirection, NodeId, Style};
 use bamboo_slip::{
     Branch, Checkbox, RenderError, SettingRow, TextField, Ui, Visual, group, section_title,
 };
-use qingjian_platform::{DEFAULT_ENGLISH_CANDIDATES_ON, ShiftLetter, SwitchKey, ThirdInputMethod};
+use qingjian_platform::{DEFAULT_ENGLISH_CANDIDATES_ON, ShiftLetter, SwitchKey};
 
 use crate::i18n::tr;
-use crate::message::{FieldId, Message, Popup};
+use crate::message::{FieldId, Message};
 use crate::support::{Feature, Platform};
 use crate::view::Page;
 use crate::view::parts::actions::with_notice;
 use crate::view::parts::branch::{branch, nested};
-use crate::view::parts::controls::{choice, percent_slider, select, switch, toggle, toggle_info};
-use crate::view::parts::menus::third_input_label;
+use crate::view::parts::controls::{choice, percent_slider, switch, toggle, toggle_info};
 
 /// 全角 / 半角两档，配置里是布尔。
 const WIDTHS: [bool; 2] = [true, false];
@@ -39,24 +38,6 @@ pub fn language(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, Render
     let mut rows = vec![branch(ui, page, "english-mode", english_mode, |ui| {
         english_mode_children(ui, page)
     })?];
-    let third = general.double_shift_input;
-    let third_names: Vec<&str> = ThirdInputMethod::ALL
-        .iter()
-        .map(|method| third_input_label(*method))
-        .collect();
-    let third_input = select(
-        ui,
-        page,
-        Popup::ThirdInput,
-        (third_input_label(third), &third_names),
-        140.0,
-        false,
-    )?;
-    rows.push(Branch::leaf(
-        SettingRow::new(tr("language.double_shift_input"))
-            .control(third_input)
-            .build(ui, theme)?,
-    ));
     let shift = choice(
         ui,
         page,

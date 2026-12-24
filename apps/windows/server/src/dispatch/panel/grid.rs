@@ -17,7 +17,7 @@ pub(in crate::dispatch) struct PanelGrid {
 
 impl PanelGrid {
     pub(in crate::dispatch) fn new(items: Vec<Candidate>, columns: usize) -> Self {
-        let layout = CandidateLayout::new(items, columns.max(1), 0);
+        let layout = CandidateLayout::new(items, columns.max(1));
         let grid = Grid::at(&layout, 0);
         Self {
             layout,

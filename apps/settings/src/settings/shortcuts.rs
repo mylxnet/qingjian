@@ -26,14 +26,6 @@ impl Settings {
             "translation_second",
             defaults.translation_second.key(),
         );
-        self.write(
-            "shortcut",
-            "translate_selection",
-            defaults.translate_selection.key_string(),
-        );
-        if Feature::CloudRequestControls.here() {
-            self.write("shortcut", "predict", defaults.predict.key_string());
-        }
         if Feature::Pronounce.here() {
             self.write(
                 "shortcut",
@@ -41,13 +33,6 @@ impl Settings {
                 defaults
                     .pronounce
                     .map_or_else(String::new, |combo| combo.key_string()),
-            );
-        }
-        if Feature::TranslatePanel.here() {
-            self.write(
-                "shortcut",
-                "translate_panel",
-                defaults.translate_panel.key_string(),
             );
         }
         if Feature::HighlightKeys.here() {

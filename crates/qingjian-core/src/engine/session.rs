@@ -1,7 +1,6 @@
 //! 可挂起的会话输入状态；词库与用户学习服务仍由同一个 Engine 持有。
 
 use super::commit::CommitChain;
-use super::statistics::Typing;
 use super::vocabulary::ExampleCollector;
 use super::{Engine, LastCommit, Transition};
 use crate::{Composition, InputHistory, Language, Punctuation};
@@ -37,9 +36,6 @@ pub struct EngineSession {
     /// 本轮组句开始时刻。
     composition_started: Option<Instant>,
 
-    /// 本轮组句的键数与打字时长。
-    typing: Typing,
-
     /// 当前输入应用标识。
     application: Option<String>,
 
@@ -65,7 +61,6 @@ impl Engine {
     pub fn swap_session(&mut self, session: &mut EngineSession) {
         self.chain.clear_code_words();
         session.chain.clear_code_words();
-        self.cancel_prediction();
         self.set_rescoring_context(None);
         std::mem::swap(&mut self.composition, &mut session.composition);
         std::mem::swap(&mut self.english_mode, &mut session.english_mode);
@@ -82,7 +77,6 @@ impl Engine {
             &mut self.composition_started,
             &mut session.composition_started,
         );
-        std::mem::swap(&mut self.typing, &mut session.typing);
         std::mem::swap(&mut self.application, &mut session.application);
         std::mem::swap(
             &mut self.committed_since_break,
@@ -112,7 +106,6 @@ impl EngineSession {
         self.passthrough_pending.clear();
         self.page_turns = 0;
         self.composition_started = None;
-        self.typing.reset();
         self.committed_since_break = false;
         self.displayed.clear();
         self.history.clear();
@@ -125,7 +118,6 @@ impl Engine {
     /// 在隐私边界丢弃当前装入的输入状态。与 [`Self::set_private`] 分开，避免平台壳
     /// 在组句第一帧后报告隐私状态时意外清掉新输入。
     pub fn discard_input(&mut self) {
-        self.cancel_prediction();
         self.composition.clear();
         self.english_mode = false;
         self.punctuation = Punctuation::default();
@@ -135,14 +127,12 @@ impl Engine {
         self.passthrough_pending.clear();
         self.page_turns = 0;
         self.composition_started = None;
-        self.typing.reset();
         self.committed_since_break = false;
         self.displayed.clear();
         self.history.clear();
         self.examples.clear();
         self.chain = CommitChain::default();
         self.rescoring_before = None;
-        *self.neural_cache.borrow_mut() = super::rescoring::NeuralCache::default();
         *self.correction_cache.borrow_mut() = None;
         *self.last_query.borrow_mut() = None;
         self.forget_span_cache();

@@ -43,14 +43,10 @@ impl Language {
 /// 学习语言写这个值表示不显示译文（配置 `[general] learning_language`）。
 pub const LEARNING_LANGUAGE_OFF: &str = "off";
 
-/// 设置里列的学习语言：配置写法与界面名（随界面语言），按这个顺序列出；最后一项是不显示译文。
-pub fn learning_languages() -> [(&'static str, &'static str); 6] {
+/// 设置里列的学习语言：精简版只保留英语提示；最后一项是不显示译文。
+pub fn learning_languages() -> [(&'static str, &'static str); 2] {
     [
         ("en", tr("languages.en")),
-        ("ja", tr("languages.ja")),
-        ("es", tr("languages.es")),
-        ("vi", tr("languages.vi")),
-        ("de", tr("languages.de")),
         (LEARNING_LANGUAGE_OFF, tr("languages.off")),
     ]
 }

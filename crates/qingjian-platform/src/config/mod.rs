@@ -3,7 +3,6 @@ mod apps;
 mod auto_phrase;
 mod aux_code;
 mod candidate_renderer;
-mod clipboard;
 mod code_rules;
 mod commit_key;
 mod dictionaries;
@@ -16,7 +15,6 @@ mod key_hint_mode;
 mod layout_mode;
 mod legacy_traditional;
 mod log_level;
-mod model;
 mod modifiers;
 mod numpad_digit;
 mod optional_key_combo;
@@ -24,13 +22,11 @@ mod page_keys;
 mod phrases;
 mod preedit_mode;
 mod quick_select;
-mod retired;
 mod scheme;
 mod shift_letter;
 mod shortcut;
 mod status_bar;
 mod switch_key;
-mod third_input_method;
 mod transfer;
 mod update;
 
@@ -38,7 +34,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use qingjian_core::FuzzyRules;
-use qingjian_predict::PredictConfig;
 use serde::{Deserialize, Serialize};
 use toml_edit::DocumentMut;
 
@@ -52,9 +47,6 @@ pub use apps::{
 pub use auto_phrase::AutoPhraseConfig;
 pub use aux_code::AuxCodeConfig;
 pub use candidate_renderer::CandidateRenderer;
-pub use clipboard::{
-    CLIPBOARD_HISTORY_LIMITS, ClipboardConfig, ClipboardEdge, DEFAULT_CLIPBOARD_EXCLUDED_APPS,
-};
 pub use code_rules::CodeRules;
 pub use commit_key::{CommitKey, CommitKeys, CommitRoute};
 pub use dictionaries::{DEFAULT_DOMAINS, DictionariesConfig};
@@ -62,8 +54,7 @@ pub use emoji_count::EmojiCount;
 pub use font_size::FontSize;
 pub use general::{
     DEFAULT_KEY_HINT_OPACITY, DEFAULT_PAGE_KEYS, DEFAULT_PAGE_SIZE, DEFAULT_THEME, GeneralConfig,
-    LEARNING_LANGUAGE_OFF, MAX_PAGE_SIZE, PAGE_KEY_OPTIONS, UI_LANGUAGE_DEFAULT,
-    UI_LANGUAGE_SYSTEM, slot_label,
+    LEARNING_LANGUAGE_OFF, MAX_PAGE_SIZE, PAGE_KEY_OPTIONS, slot_label,
 };
 pub use highlight_keys::HighlightKeys;
 pub use key_combo::KeyCombo;
@@ -71,7 +62,6 @@ pub use key_hint_mode::KeyHintMode;
 pub use layout_mode::LayoutMode;
 pub use legacy_traditional::LegacyTraditional;
 pub use log_level::LogLevel;
-pub use model::{LocalModel, LocalModelConfig, ModelFilesStamp, ZhiyiTier, model_dir_stamp};
 pub use modifiers::Modifiers;
 pub use numpad_digit::NumpadDigit;
 pub use page_keys::PageKeys;
@@ -83,7 +73,6 @@ pub use shift_letter::ShiftLetter;
 pub use shortcut::ShortcutConfig;
 pub use status_bar::StatusBarConfig;
 pub use switch_key::{SwitchKey, SwitchKeys};
-pub use third_input_method::ThirdInputMethod;
 pub use transfer::{export_settings, import_settings};
 pub use update::{UpdateChannel, UpdateConfig};
 
@@ -117,17 +106,8 @@ pub struct Config {
     /// 按应用改行为（哪些应用里英文模式不给候选）。
     pub apps: AppsConfig,
 
-    /// 云联想。
-    pub predict: PredictConfig,
-
     /// 悬浮状态条（桌面上常驻、可拖动的中 / 英浮窗）。
     pub status_bar: StatusBarConfig,
-
-    /// 本地整句模型。
-    pub model: LocalModelConfig,
-
-    /// 青简剪贴板（实验功能）。
-    pub clipboard: ClipboardConfig,
 
     /// 检查更新。
     pub update: UpdateConfig,
@@ -210,11 +190,6 @@ translation = "option"
 translation_second = "shift+option"
 # macOS：回车优先上屏高亮候选的第一条非中文译词；无可用译词时仍原样上屏，空格不变
 enter_translation = false
-# 把应用里选中的文字译成学习语言（要开着云服务）：译文先出现在候选窗口，回车替换选中的文字，Esc 保留原文
-# 修饰键 + 一个字母或数字，任意组合；避开 ⌘T 这类应用常用键
-translate_selection = "control+option+t"
-# 没在打字时打开符号面板的「翻译」组（要开着云服务）：框里打一句，译文停顿后出现在光标处，回车上屏
-translate_panel = "control+option+y"
 "#
     };
 }
@@ -228,8 +203,6 @@ switch_mode = ["shift"]
 # 数字键配这些修饰键上屏候选的译词：translation 第一个译词，translation_second 第二个
 translation = "alt"
 translation_second = "shift+alt"
-# 把应用里选中的文字译成学习语言（要开着云服务）；Ctrl + Alt + T 常被桌面占用来打开终端
-translate_selection = "alt+shift+t"
 "#
     };
 }
@@ -245,12 +218,6 @@ switch_mode = ["shift"]
 # 任意修饰键组合（alt / shift / ctrl / win 用 + 连）。Alt+数字会被 Windows 当菜单快捷键截走，缺省用 Ctrl；组句时才拦，不打字时照常放行给应用
 translation = "ctrl"
 translation_second = "shift+ctrl"
-# 把应用里选中的文字译成学习语言（要开着云服务）：译文先出现在候选窗口，回车替换选中的文字，Esc 保留原文
-translate_selection = "ctrl+alt+t"
-# Windows 组句中按需调用 AI
-predict = "ctrl+alt+j"
-# 没在打字时打开符号面板的「翻译」组（要开着云服务）：框里打一句，译文停顿后出现在光标处，回车上屏
-translate_panel = "ctrl+alt+y"
 "#
     };
 }
@@ -337,8 +304,6 @@ numpad_digit = "select"
 # 内置英文模式：开着时单击切换键（[shortcut] switch_mode）或 Caps Lock 亮着进英文模式
 # 关掉后青简保持中文模式，切换键与语言栏按钮都不再切过去；要打英文请用系统快捷键（Win+Space）切到别的输入法。Windows 与 Linux 用，macOS 的中英切换是 Caps Lock
 english_mode = true
-# 连按两次 Shift 切换到的第三输入法：off 不启用 / vietnamese 越南语。当前版本先保存设置，输入法实现完成后生效
-double_shift_input = "off"
 # 初始英文：macOS（需勾「单击 Shift」）与 Windows 是青简启动时，按应用记忆时也用于没有记录的应用；Linux 是新打开的应用和窗口
 default_english = false
 # macOS（需勾「单击 Shift」）与 Windows：按应用记住中英状态，重启青简后重新使用初始模式
@@ -416,9 +381,6 @@ enabled = true
 max_chars = 4
 
 [shortcut]
-# 呼出剪贴板面板（实验功能，要开着 [clipboard] enabled）；至少两个修饰键加字母、数字或句号。
-# 缺省 Windows 是 "ctrl+alt+v"，macOS 是 "cmd+shift+v"
-# clipboard = "ctrl+alt+v"
 # Windows：切换当前模式的全 / 半角标点；空串禁用，可设为 "ctrl+." 或其他修饰键加字母、数字、句号
 toggle_punctuation = ""
 # Windows：在简体与上次用的繁体字形之间切换；空串禁用，可设为 "ctrl+shift+f" 或其他修饰键加字母、数字
@@ -474,11 +436,11 @@ custom_off = []
     template_apps!(),
     r#"
 [dictionaries]
-# 随包的领域词库（现在只有成语 idioms），列在这里的才加载；别的领域词库在偏好设置「词库 → 下载」里装
-domains = ["idioms"]
-# 随包基础词库：false 时只出单字，词全靠导入、下载的词库
+# 随包的领域词库，列在这里的才加载（精简版不再随包领域词库，缺省为空）
+domains = []
+# 随包基础词库：false 时只出单字，词全靠导入的词库
 base = true
-# 要关掉的词库：自己导入、下载的，按文件名（不含扩展名）
+# 要关掉的词库：自己导入的，按文件名（不含扩展名）
 disabled = []
 
 [aux_code]
@@ -488,47 +450,6 @@ enabled = false
 # 辅码码表：放在配置同目录 codes/ 下的 .qj 文件都会加载，这里列出要关掉的（文件名，不含扩展名）
 # 随包的笔画表也可以在这里关掉；码表由「辅码」设置页导入，或放好文件后在这里管
 disabled = []
-
-[model]
-# 本地模型：在本机给整句候选重新排序或直接造句，全程离线；停顿后几十毫秒生效。缺省关，只用词库统计
-enabled = false
-# 用哪个：tongbian 含章·通变（按拼音造句）/ zhiyi 知意（按前文挑首选）；先在设置的「实验功能」里下载（Linux 随包带通变），没下载就不用模型
-name = "tongbian"
-# 知意用哪一版：zhiyi 1.4V2-Long-L12 / zhiyi-feather zhen-feather-preview-1121，在「实验功能」里下载、切换
-zhiyi_model = "zhiyi"
-# 知意的档位：auto 自动（插电准确、电池均衡、低电量省电）/ saver 省电 / balanced 均衡 / accurate 准确（比的候选更多、看的前文更长，也更费电）
-zhiyi_tier = "balanced"
-# 应用读不到光标前的文字时，拿这个应用、这个输入框里刚打的字当前文；多少秒没打字就不算（0 表示一直算）
-context_memory_seconds = 60
-
-[predict]
-# 云联想：把光标附近的文本发到下面的接口，让模型补全整句 / 联想下文。默认关闭。
-# 开启后菜单栏的「中 / 英」旁会带一个云朵标识；Secure Input（密码框）里绝不发送。
-enabled = false
-# OpenAI 兼容接口地址与模型名（DeepSeek 默认值）
-base_url = "https://api.deepseek.com"
-model = "deepseek-flash"
-# 推理强度（reasoning_effort）：none 关掉模型的思考，联想要快；留空则不发这个参数
-reasoning_effort = "none"
-# 密钥：填在这里，或留空并设置 api_key_env 指定的环境变量（偏好设置里填的密钥写进配置同目录的 .env）
-# api_key = ""
-api_key_env = "QINGJIAN_API_KEY"
-# 单次请求超时（毫秒）、停止敲键多久后才发请求（毫秒）
-timeout_ms = 5000
-debounce_ms = 300
-# Windows 自动联想开关；关闭后在组句中按 Ctrl+Alt+J 手动请求，快捷键在 [shortcut] predict 中设置
-automatic = true
-# 两次网络请求起始之间的最短间隔，失败也计入；缓存命中不等待
-min_interval_ms = 3000
-# 光标前 / 后最多发多少个字符——这是发往云端的上下文上限
-lookback = 64
-lookahead = 32
-# 云端词到了补进候选窗口第一页末尾几格（比如 2 就是 8、9 两格），前面的本地候选不动；0 表示不要云端词
-slots = 2
-# 组句中除了词候选还要不要整句补全（preedit 右侧，Tab 接受）
-sentence = true
-# 上屏的整句（含分几次打完的一句）翻成学习语言，记进生词本的时间线；只发那一句，不发光标前后的文字
-vocabulary_translation = true
 
 [status_bar]
 # 桌面上常驻、可拖动的悬浮状态条（Windows）：「中 / 英」格点一下切换模式（开着双拼时还显示方案名）、「，。」格切全角 / 半角标点、齿轮打开设置。
@@ -541,20 +462,8 @@ enabled = false
 # 大小（百分比，60–150）；不跟候选字号走
 size = 100
 
-[clipboard]
-# 青简剪贴板（实验功能，Windows）：记录复制过的内容，按快捷键从屏幕一边弹出面板。默认关
-enabled = false
-# 面板从哪条边弹出：top、bottom、left、right
-edge = "bottom"
-# 最多留多少条，超了删最旧的
-history_limit = 1000
-# 暂时不记录新复制的内容
-paused = false
-# 从这些程序复制的内容不记录：程序名，不分大小写
-excluded_apps = ["KeePass", "KeePassXC", "1Password", "Bitwarden"]
-
 [update]
-# 检查更新：每天向官网（qingjian.app）读一次版本索引，有新版在菜单与设置的「关于」页提示；请求不带任何标识，不自动下载安装
+# 检查更新：每天读一次 GitHub 仓库（mylxnet/qingjian）的 Releases，有新版在菜单与设置的「关于」页提示；不自动下载安装
 check = true
 # 渠道：stable 只看正式版；beta 还会提示测试版（alpha / beta / rc）
 channel = "stable"
@@ -601,12 +510,8 @@ impl Config {
             path: path.to_owned(),
             source: Box::new(source),
         })?;
-        // 配置或环境变量里的密钥登记给日志掩码；各进程都从这里加载配置，登记在这一处就够
-        if let Some(key) = config.predict.resolve_api_key() {
-            crate::logs::secrets::register(&key);
-        }
-        // 界面语言同理：输入法进程里的候选菜单、提示与设置程序都按这一项
-        bamboo_slip_i18n::set_locale(config.general.ui_locale());
+        // 精简版只保留简体中文界面资源
+        bamboo_slip_i18n::set_locale("zh-Hans");
         Ok(config)
     }
 
@@ -732,7 +637,7 @@ fn migrate_legacy_theme(document: &mut DocumentMut, old: Appearance) {
 
 /// 原子写配置文件；数据目录还没有就先建（新账户第一次打开设置时输入法可能还没跑过）。
 /// 取（没有就建）分节 `section`，`code.wubi86` 这样带点的是嵌套分节。
-/// 一律建成标准表：否则 toml_edit 会写成顶层的行内表 `predict = { enabled = true }`；
+/// 一律建成标准表：否则 toml_edit 会写成顶层的行内表 `status_bar = { enabled = true }`；
 /// 嵌套时外层是隐式的，文件里只出现 `[code.wubi86]`、不多出一个空的 `[code]`。
 /// 用户手写的行内表（`fuzzy = { z_zh = true }`）原样转成标准表，同节其余的键都留着。
 fn section_table<'a>(document: &'a mut DocumentMut, section: &str) -> &'a mut toml_edit::Table {

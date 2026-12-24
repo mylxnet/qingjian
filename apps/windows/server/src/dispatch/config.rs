@@ -3,7 +3,7 @@ use qingjian_platform::protocol::KeyModifiers;
 use qingjian_platform::{
     Appearance, AppsConfig, CandidateRenderer, CommitKeys, Config, FontSize, HighlightKeys,
     KeyCombo, KeyHintMode, LayoutMode, LogLevel, NumpadDigit, PAGE_KEY_OPTIONS, PageKeys,
-    PreeditMode, QuickSelectKeys, Scheme, ShortcutConfig, SwitchKeys, ThirdInputMethod,
+    PreeditMode, QuickSelectKeys, Scheme, ShortcutConfig, SwitchKeys,
 };
 
 use super::RenderSettings;
@@ -13,12 +13,6 @@ use super::RenderSettings;
 pub struct RouterConfig {
     /// 每页候选数（`[general] page_size`）。
     pub page_size: usize,
-
-    /// 云端候选在第一页预留的格数（`[predict] slots`）。
-    pub cloud_slots: usize,
-
-    /// 是否请求云端候选词和整句补全（`[predict] enabled`）。
-    pub cloud_enabled: bool,
 
     /// 中文模式下 Shift+字母收进组句缓冲区（`[general] shift_letter = "compose"`）。
     /// 关着（缺省）时壳把大写字母交给应用，与以前一致。
@@ -91,9 +85,6 @@ pub struct RouterConfig {
     /// 中英切换键（`[shortcut] switch_mode`）：由 Server 经协议下发给 DLL，由它认键。
     pub switch_mode: SwitchKeys,
 
-    /// 双击 Shift 切换到的第三输入法。
-    pub double_shift_input: ThirdInputMethod,
-
     /// 候选高亮由哪对方向键移动（`[shortcut] highlight_keys`）。
     pub highlight_keys: HighlightKeys,
 
@@ -125,15 +116,6 @@ pub struct RouterConfig {
     /// 上屏第一 / 第二个译词的修饰键（`[shortcut] translation` / `translation_second`）。
     pub translation_keys: (KeyModifiers, KeyModifiers),
 
-    /// 「翻译选中文字」快捷键（`[shortcut] translate_selection`）。
-    pub translate_selection: KeyCombo,
-
-    /// 没在组句时打开符号面板翻译组的快捷键（`[shortcut] translate_panel`）。
-    pub translate_panel: KeyCombo,
-
-    /// 组句中按需调用 AI 的快捷键（`[shortcut] predict`）。
-    pub predict: KeyCombo,
-
     /// 朗读当前高亮候选的快捷键（`[shortcut] pronounce`），空串表示关闭。
     pub pronounce: Option<KeyCombo>,
 
@@ -143,7 +125,7 @@ pub struct RouterConfig {
     /// 组句时直接上屏当前页第 2 / 第 3 个候选的符号键（`[shortcut] select_second` / `select_third`）。
     pub quick_select: QuickSelectKeys,
 
-    /// 简繁切换快捷键；与选区翻译相同时不登记，保留翻译行为。
+    /// 简繁切换快捷键。
     pub toggle_traditional: Option<KeyCombo>,
 
     /// 组句中切换单字模式的快捷键（`[shortcut] single_chars`）；与别的组合键撞了时不用（见本文件的 `single_chars_key`）。
@@ -243,8 +225,6 @@ impl From<&Config> for RouterConfig {
     fn from(config: &Config) -> Self {
         Self {
             page_size: config.general.page_size(),
-            cloud_slots: config.predict.slots,
-            cloud_enabled: config.predict.enabled,
             shift_letter_compose: config.general.shift_letter.compose(),
             numpad_digit: config.general.numpad_digit,
             layout: config.general.layout,
@@ -271,7 +251,6 @@ impl From<&Config> for RouterConfig {
             default_english: config.general.default_english,
             remember_mode_per_app: config.general.remember_mode_per_app,
             switch_mode: config.shortcut.switch_mode,
-            double_shift_input: config.general.double_shift_input,
             highlight_keys: config.shortcut.highlight_keys,
             toggle_punctuation: config.shortcut.toggle_punctuation,
             full_width: config.general.full_width_punctuation,
@@ -285,16 +264,10 @@ impl From<&Config> for RouterConfig {
                 let (first, second) = config.shortcut.translation_keys();
                 (first.into(), second.into())
             },
-            translate_selection: config.shortcut.translate_selection,
-            translate_panel: config.shortcut.translate_panel,
-            predict: config.shortcut.predict,
             pronounce: config.shortcut.pronounce,
             commit_keys: config.shortcut.commit_keys(),
             quick_select: config.shortcut.quick_select_keys(),
-            toggle_traditional: config
-                .shortcut
-                .toggle_traditional
-                .filter(|key| *key != config.shortcut.translate_selection),
+            toggle_traditional: config.shortcut.toggle_traditional,
             single_chars: single_chars_key(&config.shortcut),
             next_word: next_word_key(&config.shortcut),
             syllable_jump: config.shortcut.syllable_jump,
@@ -326,18 +299,11 @@ impl Default for RouterConfig {
     }
 }
 
-/// 组句里才拿走的组合键（单字模式、按词跳）的有效值：和别的组合键（翻译、AI、剪贴板、简繁、全半角）撞了，
+/// 组句里才拿走的组合键（单字模式、按词跳）的有效值：和别的组合键（简繁、全半角）撞了，
 /// 或是「译词修饰键 + 数字」时不用，让那一项照旧——手改配置文件才会撞，设置程序录的时候就不让撞。
 fn composing_key(shortcut: &ShortcutConfig, combo: Option<KeyCombo>) -> Option<KeyCombo> {
     let combo = combo?;
-    let others = [
-        Some(shortcut.translate_selection),
-        Some(shortcut.translate_panel),
-        Some(shortcut.predict),
-        Some(shortcut.clipboard),
-        shortcut.toggle_traditional,
-        shortcut.toggle_punctuation,
-    ];
+    let others = [shortcut.toggle_traditional, shortcut.toggle_punctuation];
     let (first, second) = shortcut.translation_keys();
     let translation =
         combo.key.is_ascii_digit() && (combo.modifiers == first || combo.modifiers == second);

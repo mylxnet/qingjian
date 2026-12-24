@@ -8,18 +8,15 @@ use crate::{Segmentation, sentence};
 impl Engine {
     /// 整句或纯汉字生成整句对应的词序列，用于上屏时写入个人 n-gram。
     ///
-    /// - `CandidateKind::Sentence`：按与查询相同的切分、简拼词图与多路径规模查找匹配路径，
-    ///   确保第 2 / 第 3 条备选整句也能完整记入个人 n-gram；若仍未命中但携带等长音节且全为汉字，
-    ///   退回按语言模型切词配对音节。
-    /// - `CandidateKind::Generated`：仅对纯汉字且字数与当前切分音节数一致的候选按语言模型切词并配对音节；
-    ///   夹杂英文的生成句无法逐音节对齐，返回 `None`（仍可记录整段选择记忆）。
+    /// 按与查询相同的切分、简拼词图与多路径规模查找匹配路径，
+    /// 确保第 2 / 第 3 条备选整句也能完整记入个人 n-gram；若仍未命中但携带等长音节且全为汉字，
+    /// 退回按语言模型切词配对音节。
     pub(in crate::engine) fn sentence_words(
         &self,
         candidate: &Candidate,
     ) -> Option<Vec<sentence::SentenceWord>> {
         match candidate.kind {
             CandidateKind::Sentence => self.lattice_sentence_words(candidate),
-            CandidateKind::Generated => self.generated_sentence_words(candidate),
             _ => None,
         }
     }
@@ -80,38 +77,6 @@ impl Engine {
             }
         };
         found.or_else(|| self.segment_han_with_syllables(&candidate.text, &candidate.syllables))
-    }
-
-    fn generated_sentence_words(
-        &self,
-        candidate: &Candidate,
-    ) -> Option<Vec<sentence::SentenceWord>> {
-        if candidate.text.is_empty() || !candidate.text.chars().all(sentence::is_han) {
-            return None;
-        }
-        let raw_scope = self.composition.scope();
-        let scope = self.wubi_temp_pinyin(raw_scope).unwrap_or(raw_scope);
-        let char_count = candidate.text.chars().count();
-        let best = if let Some(c) = self.active_correction(scope) {
-            c.segmentation
-        } else {
-            let readings = self.decode_readings(scope);
-            if !readings.is_empty() {
-                let segs: Vec<Segmentation> = readings
-                    .iter()
-                    .filter_map(|reading| reading.segmentation())
-                    .collect();
-                segs.iter()
-                    .find(|seg| seg.syllables.len() == char_count)
-                    .cloned()
-                    .or_else(|| self.sentence_segmentation(&segs, true).cloned())?
-            } else {
-                let (segmentations, _) = self.segment_longest_prefix(scope).ok()?;
-                self.sentence_segmentation(&segmentations, true)?.clone()
-            }
-        };
-        let syllables: Vec<String> = best.syllables.iter().map(|s| s.text.clone()).collect();
-        self.segment_han_with_syllables(&candidate.text, &syllables)
     }
 
     /// 在整句候选路径里按文本匹配词序列：覆盖简拼字节偏移 DAG、带敲错边与原样读法多条路径。

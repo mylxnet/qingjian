@@ -1,7 +1,6 @@
 //! 翻译、AI 联想与 Ctrl + Alt + Space 切换中英登记成 TSF **保留键**（preserved key）。
 //! 带 Alt 的组合是系统键，不经击键 sink（真机：Ctrl+Alt+T 在 `OnTestKeyDown` 里从没出现过）；
-//! 保留键由 TSF 在应用之前匹配、回调 `OnPreservedKey`，UWP 里也一样。翻译组合来自
-//! `[shortcut] translate_selection`，激活时读一次配置（AppContainer 读不到用户目录时用缺省 Ctrl+Alt+T）；
+//! 保留键由 TSF 在应用之前匹配、回调 `OnPreservedKey`，UWP 里也一样；
 //! 切换键来自 `[shortcut] switch_mode`，那个值由 Server 经协议下发（DLL 不读配置文件），变了就地重登记。
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_SPACE};
@@ -11,18 +10,9 @@ use windows::Win32::UI::TextServices::{
 use windows::core::{GUID, Result};
 
 use qingjian_platform::protocol::{KeyEvent, KeyModifiers};
-use qingjian_platform::{Config, KeyCombo, Modifiers};
+use qingjian_platform::{KeyCombo, Modifiers};
 
 use crate::com::log::log;
-
-/// 本保留键的标识，`OnPreservedKey` 按它认。
-pub(crate) const GUID_TRANSLATE: GUID = GUID::from_u128(0x5c0a7b12_3d4e_4f60_8a91_2b3c4d5e6f70);
-
-/// 没在组句时打开符号面板翻译组的保留键标识。
-pub(crate) const GUID_TRANSLATE_PANEL: GUID =
-    GUID::from_u128(0x8d3f2a64_71c5_4b9e_a0d2_6e4b1c9f3a85);
-
-pub(crate) const GUID_PREDICT: GUID = GUID::from_u128(0xe7c13625_b92a_48f0_9e64_673c0a581bd2);
 
 /// 组句中朗读高亮候选的保留键标识。带 Alt 的组合不经普通击键 sink。
 pub(crate) const GUID_PRONOUNCE: GUID = GUID::from_u128(0x6b2f9c41_8d7e_4a35_9c61_2f8a5d0e7b93);
@@ -85,27 +75,6 @@ pub(crate) fn unregister_traditional(keystroke: &ITfKeystrokeMgr, combo: KeyComb
 
 /// msctf.h 的 `TF_MOD_LWIN`（windows crate 没导出）。
 const TF_MOD_LWIN: u32 = 0x08;
-
-/// 读 `%APPDATA%\Qingjian\config.toml` 里的「翻译选中文字」与「翻译组」两个组合；读不到 / 解析失败用缺省。
-pub(crate) fn load_combos() -> (KeyCombo, KeyCombo) {
-    let defaults = (
-        KeyCombo::TRANSLATE_DEFAULT,
-        KeyCombo::TRANSLATE_PANEL_DEFAULT,
-    );
-    let Some(path) = qingjian_platform::dirs::config_path() else {
-        return defaults;
-    };
-    match Config::load(&path) {
-        Ok(config) => (
-            config.shortcut.translate_selection,
-            config.shortcut.translate_panel,
-        ),
-        Err(error) => {
-            log(&format!("读配置取翻译快捷键失败，用缺省: {error}"));
-            defaults
-        }
-    }
-}
 
 /// Ctrl + Alt + Space 的 `TF_PRESERVEDKEY`。不用 Ctrl + Space：中文 Windows 把它绑成系统的
 /// 「输入法/非输入法切换」，系统先截走，保留键收不到。
@@ -177,7 +146,6 @@ pub(crate) fn key_event(combo: KeyCombo, english_mode: bool) -> KeyEvent {
             win: m.command,
             caps: false,
             english_mode,
-            vietnamese_mode: false,
         },
     )
 }
@@ -249,6 +217,5 @@ mod tests {
         }
         assert_eq!(syllable_jump_letter(super::GUID_SINGLE_CHARS), None);
         assert_eq!(syllable_jump_letter(super::GUID_NEXT_WORD), None);
-        assert_eq!(syllable_jump_letter(super::GUID_TRANSLATE), None);
     }
 }

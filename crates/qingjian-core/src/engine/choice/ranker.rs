@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::worker::ChoiceWorker;
 use super::{CharTable, ChoiceModel, ChoiceRequest, ChoiceTier, ComposeRequest};
 use crate::Query;
-use crate::engine::rescoring::WakeSlot;
+use crate::engine::wake::WakeSlot;
 
 /// 选词重排前 `Query` 快照的匹配守卫：只有所有会影响词图与重排前候选的状态均未变化时才复用。
 #[derive(Debug, Clone, PartialEq, Eq)]

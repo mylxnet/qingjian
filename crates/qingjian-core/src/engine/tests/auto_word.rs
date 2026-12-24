@@ -396,7 +396,7 @@ fn picking_a_char_needs_one_syllable_per_character() {
     let mut engine = jiaoyi_engine();
     let candidate = Candidate {
         text: "交易中心".to_owned(),
-        kind: CandidateKind::Cloud,
+        kind: CandidateKind::Chinese,
         syllables: vec!["jiao".into(), "yi".into()],
         reading: None,
         translation: None,
@@ -404,7 +404,7 @@ fn picking_a_char_needs_one_syllable_per_character() {
     };
     assert!(
         engine.pick_char(&candidate, 0).is_none(),
-        "云端词音节对不上"
+        "音节对不上"
     );
     let mut engine = jiaoyi_engine();
     engine.set_input("jiaoyi");

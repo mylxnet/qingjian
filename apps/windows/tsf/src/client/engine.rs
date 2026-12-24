@@ -5,7 +5,7 @@ use qingjian_platform::protocol::{
     ServerMessage, SessionId, read_message, write_message,
 };
 
-use super::{KeyReply, KeyResponse, ModeSyncReply};
+use super::{KeyResponse, ModeSyncReply};
 use crate::error::ClientError;
 
 /// 连 Server 的一个会话客户端，开在一条已连好的双工流上（Windows 下是命名管道，测试里是内存流）。
@@ -60,45 +60,11 @@ impl<S: Read + Write> EngineClient<S> {
         Ok(())
     }
 
-    /// 送一个按键等结果。触发「翻译选中文字」快捷键时回 [`KeyReply::NeedSelection`]，
-    /// 调用方须读当前选区再用 [`Self::selection`] 回给 Server。
-    pub fn key(&mut self, event: KeyEvent) -> Result<KeyReply, ClientError> {
+    /// 送一个按键等结果。
+    pub fn key(&mut self, event: KeyEvent) -> Result<KeyResponse, ClientError> {
         let message = ClientMessage::Key {
             session: self.session,
             event,
-        };
-        match self.call(&message)? {
-            ServerMessage::KeyResult {
-                outcome,
-                commit,
-                frame,
-                caret,
-                ..
-            } => Ok(KeyReply::Result(Box::new(KeyResponse {
-                outcome,
-                commit,
-                frame,
-                caret,
-            }))),
-            ServerMessage::RequestSelection { request, .. } => {
-                Ok(KeyReply::NeedSelection { request })
-            }
-            _ => Err(ClientError::Unexpected("expected key result")),
-        }
-    }
-
-    /// 把读到的选区发给 Server，等它回翻译候选帧。空选区时 Server 不进入翻译、回空帧。
-    pub fn selection(
-        &mut self,
-        request: u64,
-        text: String,
-        rect: ScreenRect,
-    ) -> Result<KeyResponse, ClientError> {
-        let message = ClientMessage::Selection {
-            session: self.session,
-            request,
-            text,
-            rect,
         };
         match self.call(&message)? {
             ServerMessage::KeyResult {
@@ -113,11 +79,11 @@ impl<S: Read + Write> EngineClient<S> {
                 frame,
                 caret,
             }),
-            _ => Err(ClientError::Unexpected("expected key result for selection")),
+            _ => Err(ClientError::Unexpected("expected key result")),
         }
     }
 
-    /// 组句期间定时拉一次云联想的异步结果，回最新一帧，外加鼠标点候选窗口上屏的文本（没点过为 `None`）。
+    /// 组句期间定时拉一次异步结果，回最新一帧，外加鼠标点候选窗口上屏的文本（没点过为 `None`）。
     pub fn poll(&mut self) -> Result<(Frame, Option<String>), ClientError> {
         match self.call(&ClientMessage::Poll {
             session: self.session,
@@ -185,13 +151,11 @@ impl<S: Read + Write> EngineClient<S> {
         })? {
             ServerMessage::ModeSync {
                 english,
-                vietnamese,
                 input,
                 indicator,
                 ..
             } => Ok(ModeSyncReply {
                 english,
-                vietnamese,
                 input,
                 indicator,
             }),
@@ -200,11 +164,10 @@ impl<S: Read + Write> EngineClient<S> {
     }
 
     /// 把当前会话的中英模式推给 Server（悬浮状态条）。不回话。
-    pub fn mode_changed(&mut self, english: bool, vietnamese: bool) -> Result<(), ClientError> {
+    pub fn mode_changed(&mut self, english: bool) -> Result<(), ClientError> {
         self.send(&ClientMessage::ModeChanged {
             session: self.session,
             english,
-            vietnamese,
         })
     }
 

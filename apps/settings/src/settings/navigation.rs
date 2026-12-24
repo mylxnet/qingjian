@@ -4,7 +4,6 @@ use super::Settings;
 use crate::library::Library;
 use crate::message::FieldId;
 use crate::page_id::PageId;
-use crate::stats::Stats;
 
 impl Settings {
     /// 换到 `page`：补存输入框、关掉这页的临时状态，进有些页时重新读一遍数据。
@@ -21,9 +20,6 @@ impl Settings {
         }
         if page == PageId::Input {
             self.library.rescan_schemes();
-        }
-        if page == PageId::Stats {
-            self.stats = Some(Stats::load(&self.config.general));
         }
         if page == PageId::Vocabulary {
             self.open_vocabulary();

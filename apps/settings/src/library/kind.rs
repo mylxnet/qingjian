@@ -44,13 +44,9 @@ impl Kind {
         })
     }
 
-    /// 列「我的词库」时看哪些目录：拼音词库还有设置里下载的那些，同一组开关、同样能移除。
+    /// 列「我的词库」时看哪些目录：用户导入的目录。
     pub fn user_dirs(self) -> Vec<PathBuf> {
-        let downloaded = match self {
-            Self::Dictionary => paths::user_dirs().map(|dirs| dirs.downloaded_dicts()),
-            Self::CodeWords | Self::CodeTable => None,
-        };
-        self.user_dir().into_iter().chain(downloaded).collect()
+        self.user_dir().into_iter().collect()
     }
 
     /// 随包的那一份；形码词库只有用户导入的。

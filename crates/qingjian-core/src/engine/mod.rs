@@ -19,7 +19,6 @@ mod decoded;
 mod dictionaries;
 mod extras;
 mod follow_up;
-mod gloss;
 mod held;
 mod input_log;
 mod key_hint;
@@ -29,20 +28,17 @@ mod marked;
 mod mode_keys;
 mod pairing;
 mod panel;
-pub(crate) mod prediction;
 mod privacy;
 mod query;
 mod raw;
 mod reading;
-mod rescoring;
 mod session;
 mod setup;
 mod spacing;
-mod statistics;
 mod timings;
 mod translator;
 mod vocabulary;
-mod voice;
+mod wake;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -56,7 +52,6 @@ pub use aux_code::{AuxCodeMode, is_valid_aux_code_key};
 pub use backspace::Backspace;
 pub use choice::{CharTable, ChoiceModel, ChoiceProfile, ChoiceScore, ChoiceTier};
 pub use commit::{LastCommit, Transition};
-pub use gloss::{FilledGloss, GlossFiller, NoGlossFiller};
 pub use input_log::{
     ChoiceNote, CommitEntry, INPUT_LOG_VERSION, InputLogEntry, InputLogger, InputSource,
     LOGGED_CANDIDATES, NoInputLogger,
@@ -64,21 +59,16 @@ pub use input_log::{
 pub use learning::{Forgotten, Learner, NoLearner};
 pub use marked::{AuxSegment, MarkedKind, MarkedSegment};
 pub use mode_keys::{ModeKeys, QUESTION_PREFIX};
-pub use prediction::{
-    CloudWord, NoPredictor, Prediction, PredictionKind, PredictionPolicy, PredictionRequest,
-    Predictor, SurroundingText,
-};
 
 pub use query::Query;
 pub use raw::RawPreedit;
-pub use rescoring::Wake;
 pub use session::EngineSession;
-pub use statistics::{BOOKS, Book, NoUsageMeter, Usage, UsageMeter, UsageSummary, book_scale};
 pub use timings::Timings;
 pub use translator::{NoTranslator, Translator};
 pub use vocabulary::{
     Encounter, FRESH_UNTIL, LevelCount, NoVocabularyTracker, VocabularySummary, VocabularyTracker,
 };
+pub use wake::Wake;
 
 use crate::candidate::Language;
 use crate::code_scheme::CodeScheme;
@@ -88,9 +78,9 @@ use crate::emoji::EmojiTable;
 use crate::fuzzy::FuzzyRules;
 use crate::history::InputHistory;
 use crate::nine_key::Keypad;
-use crate::panel::{NoPanelHistory, PanelGroup, PanelHistory, SymbolPanel, TranslationCache};
+use crate::panel::{NoPanelHistory, PanelGroup, PanelHistory, SymbolPanel};
 use crate::punctuation::Punctuation;
-use crate::sentence::{self, Interpolation, LanguageModel, NoLanguageModel, SentenceScorer};
+use crate::sentence::{self, Interpolation, LanguageModel, NoLanguageModel};
 use crate::shuangpin::Layout;
 use crate::traditional::Traditional;
 
@@ -193,29 +183,11 @@ pub struct Engine {
     /// 关着由壳直接把大写字母交给应用，Core 这一路就不该收——否则 `Cpan` 这种会被当成拼音。
     shift_letter_compose: bool,
 
-    /// 联想提供方，缺省为 [`NoPredictor`]。
-    predictor: Box<dyn Predictor>,
-
-    /// 显式选区翻译的独立提供方；未设置时沿用联想服务。
-    translation_predictor: Option<Box<dyn Predictor>>,
-
     /// 整句转换的语言模型，缺省为 [`NoLanguageModel`]（退化成一元词频）。
     language_model: Box<dyn LanguageModel>,
 
-    /// 整句路径的同步神经重打分器（字级 Transformer，查询里当场打分；CLI 评测用）。
-    sentence_scorer: Option<Box<dyn SentenceScorer>>,
-
-    /// 异步重打分：后台线程里的打分器，壳在停顿后送任务、轮询结果（见 [`rescoring`]）。
-    rescorer: Option<rescoring::RescoreWorker>,
-
-    /// 接的打分器是生成器（[`SentenceScorer::generates`]，含章·通变）：整句以生成为主、不重排词图路径。
-    generative: bool,
-
-    /// 「前文 + 整句文本 → 神经分」缓存，同步与异步打分共用。
-    neural_cache: std::cell::RefCell<rescoring::NeuralCache>,
-
-    /// 后台模型交结果时叫醒壳（[`Engine::set_rescoring_wake`]），两个后台线程共用。
-    wake: rescoring::WakeSlot,
+    /// 后台模型交结果时叫醒壳（[`Engine::set_rescoring_wake`]）。
+    wake: wake::WakeSlot,
 
     /// 选词模型（试验）：候选窗前几条交给它重排一次，见 [`choice`]。
     choice: Option<choice::ChoiceRanker>,
@@ -226,14 +198,8 @@ pub struct Engine {
     /// 壳给的应用里光标前的文本；`None` 时前文用本会话历史。
     rescoring_before: Option<String>,
 
-    /// 重打分时神经得分的权重 λ：最终分 = 路径分 + λ·(神经分 − 静态分)。
-    neural_weight: f64,
-
-    /// 只有路径分与最优路径差距在这么多 nat 以内的路径才参与重排：差距大的多半是个人 n-gram 拉开的，通用模型不该翻盘。
+    /// 整句备选路径的分差门槛：只有路径分与最优路径差距在这么多 nat 以内的路径才保留。
     neural_margin: f64,
-
-    /// 重打分给模型看的前文长度（本会话最近上屏的字符数），0 为不给前文。
-    neural_context: usize,
 
     /// 个人 n-gram 与静态模型插值的参数；只有回放调参会改（`set_interpolation`），壳用缺省值。
     interpolation: Interpolation,
@@ -306,26 +272,14 @@ pub struct Engine {
     /// 不吃整段前缀。吃掉多少拼音另按候选带的前缀算，见 `Engine::pick_char`。
     picked_syllable: Option<String>,
 
-    /// 输入统计用的键数与打字时长。
-    typing: statistics::Typing,
-
     /// 正在输入的应用标识，壳在焦点变化时给；写进输入日志。
     application: Option<String>,
 
     /// 上次记 `break` 之后有没有上屏过：没有就不再记，免得失焦一次记一条。
     committed_since_break: bool,
 
-    /// 输入统计的累计方（打了多少字）；缺省不记。
-    meter: Box<dyn UsageMeter>,
-
-    /// 上屏记不记进输入统计（见 [`Self::set_metered`]）；壳的工具框（快捷翻译的原文、常用语编辑）里关掉。
-    metered: bool,
-
     /// 学习语言的词汇记录（见过 / 上屏过哪些译词）；缺省不记也不标生词。
     vocabulary: Box<dyn VocabularyTracker>,
-
-    /// 释义兜底：释义表里没有的词上屏后问云端；缺省不问。
-    gloss_filler: Box<dyn GlossFiller>,
 
     /// 候选窗口当前页上的译词（壳每次画完告知），上屏时记成「看到过」。
     displayed: Vec<(Language, String)>,
@@ -350,12 +304,6 @@ pub struct Engine {
 
     /// 本次会话经我们上屏的文本，按应用分开记；应用不给光标前文时给模型当前文。
     history: InputHistory,
-
-    /// 最近一次联想请求的序号，0 表示还没发过。
-    prediction_sequence: u64,
-
-    /// 尚未返回的请求。组句联想与整句候选翻译可同时在飞，不能只记最后一条。
-    pending_predictions: HashMap<u64, prediction::PendingPrediction>,
 
     /// 连续上屏的链，个人 n-gram 与自动造词靠它。
     chain: CommitChain,
@@ -437,12 +385,6 @@ pub struct Engine {
 
     /// 面板上次关掉时停在哪组：没在组句时打开就回到那组。
     panel_group: Option<PanelGroup>,
-
-    /// 翻译组上次选的目标语言；没选过跟学习语言走。
-    panel_language: Option<Language>,
-
-    /// 翻译组的译文缓存，换联想提供方时清空。
-    panel_translations: TranslationCache,
 
     /// 辅码态：`None` 是拼音态，`Some` 是辅码态（空串 = 刚敲下触发键、码段还没开始）。
     /// 码段不进 `composition`：它与拼音分段记账、分段画（见 [`AuxSegment`]）。
@@ -566,23 +508,14 @@ const BUFFER_PHRASE_MAX_CHARS: usize = 20;
 /// 整句是模型自己算出来的，按空格接受它会把这条路径喂回模型，形成自我强化；用户明确改选的词要能压过这种回声。
 pub const EXPLICIT_TRANSITION_WEIGHT: u32 = 2;
 
-/// 拼音短于这个字母数不联想：一两个字母的意图太模糊，白花一次请求。
-const MIN_PREDICTION_LETTERS: usize = 2;
-
 /// 辅码触发键的缺省值（`[general] aux_code_key`）。
 pub const DEFAULT_AUX_CODE_KEY: char = ';';
 
 /// 双拼直接辅码聚拢键的缺省值（`[general] aux_code_gather_key`）。
 pub const DEFAULT_AUX_GATHER_KEY: char = '/';
 
-/// 随联想请求附带的本地候选条数。
-const PREDICTION_CANDIDATE_HINTS: usize = 5;
-
 /// 一次查询最多给壳多少条候选。同音字最多的音节也不到这个数，再往后都是长词，没人会翻到。
 const MAX_CANDIDATES: usize = 500;
-
-/// 神经重打分看 Viterbi 的前几条路径：束宽是 8，再多也没有。
-const RESCORE_PATHS: usize = 6;
 
 /// 长输入最多给几条整句候选（重排后的前几条路径）：一条不够用，长句错一个字就得拆开重打。
 const SENTENCE_CANDIDATES: usize = 3;
@@ -597,22 +530,8 @@ const TIED_SEGMENTATIONS: usize = 3;
 /// 短于这么多音节的不给备选整句：那时候选表里的词级候选比另一种读法有用。
 const ALTERNATE_MIN_SYLLABLES: usize = 4;
 
-/// 短于这么多字母的不让模型直接生成整句：那么短的输入词级候选够用，生成的几十毫秒不值。
-const MIN_GENERATED_LETTERS: usize = 6;
-
-/// 接了生成器时，拼音干净且至少这么多音节，生成的整句才排在词图前面；更短的词图在前（带着个人习惯），生成的排第二。
-/// 短输入上生成器不懂个人习惯，会盖掉用户常打的词；门槛怎么定的见 `docs/notes/crate-notes.md`（qingjian-neural「生成器」）。
-const GENERATED_LEAD_MIN_SYLLABLES: usize = 6;
-
-/// 神经重打分的缺省权重 λ（见 `Engine::neural_weight`）：整句评测集上 0.5 到 1.0 一样好、0.75 最高（见 docs/notes/neural-rescoring.md），
-/// 取 0.5 给个人 n-gram 留余量；回放里看到的「λ 大整句掉」是那把尺子的偏差。
-pub const NEURAL_WEIGHT: f64 = 0.5;
-
-/// 神经重打分的缺省门槛（nat）：路径分落后最优路径超过这么多的不参与重排。缺省不设（4 nat 试过没帮助），留作调参的旋钮。
+/// 整句备选路径的缺省分差门槛（nat）：缺省不设（4 nat 试过没帮助），留作调参的旋钮。
 pub const NEURAL_MARGIN: f64 = f64::INFINITY;
-
-/// 重打分给模型看的前文：本次会话最近上屏的这么多个字符。
-pub const RESCORE_CONTEXT_CHARS: usize = 64;
 
 impl Engine {
     /// 零声母简写开关（`[general] zero_initial_abbreviation`，缺省关）。
@@ -620,6 +539,27 @@ impl Engine {
     /// 关着时切分与不带这个功能完全一致；打开后 `aquan` 才出「安全」、`e'liao` 才出「饵料」。
     pub fn set_zero_initial_abbreviation(&mut self, on: bool) {
         crate::parser::set_zero_initial_abbreviation(on);
+    }
+
+    /// 壳告知应用里光标前的文本（每次查询前给；应用给不出就 `None`，退回本会话历史）。
+    pub fn set_rescoring_context(&mut self, before: Option<String>) {
+        self.rescoring_before = before;
+        self.invalidate_choice_snapshot();
+    }
+
+    /// 有内容等着后台选词模型打分，或有一页等着出字。
+    pub fn rescoring_pending(&self) -> bool {
+        self.choice_pending()
+    }
+
+    /// 把攒着的输入 / 候选页送去后台。没什么要送的返回 `false`。
+    pub fn request_rescoring(&mut self) -> bool {
+        self.request_choice()
+    }
+
+    /// 收后台打好的分。最近一次请求的结果到了返回 `true`，壳该重新 [`Self::query`] 一次、停止轮询。
+    pub fn poll_rescoring(&mut self) -> bool {
+        self.poll_choice()
     }
 
     pub fn new(dictionary: Dictionary) -> Self {
@@ -655,23 +595,15 @@ impl Engine {
             english_pronunciations: None,
             auto_space: false,
             shift_letter_compose: false,
-            predictor: Box::new(NoPredictor),
-            translation_predictor: None,
             language_model: Box::new(NoLanguageModel),
-            sentence_scorer: None,
-            rescorer: None,
-            generative: false,
-            wake: rescoring::WakeSlot::default(),
-            neural_cache: std::cell::RefCell::new(rescoring::NeuralCache::default()),
+            wake: wake::WakeSlot::default(),
             choice: None,
             choice_tier: choice::ChoiceTier::default(),
             rescoring_before: None,
-            neural_weight: NEURAL_WEIGHT,
             neural_margin: NEURAL_MARGIN,
             interpolation: Interpolation::DEFAULT,
             typo_costs: TypoCosts::DEFAULT,
             search_limits: sentence::SearchLimits::DEFAULT,
-            neural_context: RESCORE_CONTEXT_CHARS,
             correction_cache: std::cell::RefCell::new(None),
             span_cache: std::cell::RefCell::new(sentence::SpanCache::default()),
             phrase_model: None,
@@ -693,21 +625,15 @@ impl Engine {
             backspace_emptied: false,
             picked_char: false,
             picked_syllable: None,
-            typing: statistics::Typing::default(),
             application: None,
             committed_since_break: false,
-            meter: Box::new(NoUsageMeter),
-            metered: true,
             vocabulary: Box::new(NoVocabularyTracker),
-            gloss_filler: Box::new(NoGlossFiller),
             displayed: Vec::new(),
             examples: vocabulary::ExampleCollector::default(),
             last_query: std::cell::RefCell::new(None),
             generated_forms: std::cell::RefCell::new(None),
             recording: Vec::new(),
             history: InputHistory::default(),
-            prediction_sequence: 0,
-            pending_predictions: HashMap::new(),
             chain: CommitChain::default(),
             auto_phrase: true,
             auto_phrase_max_chars: 4,
@@ -734,8 +660,6 @@ impl Engine {
             panel: None,
             panel_history: Box::new(NoPanelHistory),
             panel_group: None,
-            panel_language: None,
-            panel_translations: TranslationCache::default(),
             aux_code: None,
             aux_enabled: false,
             aux_show: false,

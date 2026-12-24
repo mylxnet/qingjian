@@ -523,49 +523,6 @@ fn shuangpin_mixed_full_pinyin_respects_learned_choice_by_decoded_pinyin() {
 }
 
 #[test]
-fn shuangpin_uses_generative_p2c_with_decoded_pinyin() {
-    use crate::sentence::SentenceScorer;
-
-    struct ExpectFullPinyin(&'static str, &'static str);
-    impl SentenceScorer for ExpectFullPinyin {
-        fn score(&self, _context: &str, _keys: &str, texts: &[&str]) -> Vec<f64> {
-            vec![-1.0; texts.len()]
-        }
-        fn generate(&self, keys: &str, _beam: usize, _max_chars: usize) -> Vec<String> {
-            if keys == self.0 {
-                vec![self.1.to_owned()]
-            } else {
-                Vec::new()
-            }
-        }
-        fn generates(&self) -> bool {
-            true
-        }
-    }
-
-    let dictionary = Dictionary::parse(
-        "我\two\t900000\n想\txiang\t500000\n开发\tkai fa\t900000\n世界\tshi jie\t500000\n",
-    )
-    .unwrap();
-    let mut engine = Engine::new(dictionary).with_sentence_scorer(
-        Box::new(ExpectFullPinyin("woxiangkaifashijie", "我想开发视界")),
-        None,
-        None,
-        None,
-    );
-    engine.set_shuangpin(Some(Scheme::Xiaohe));
-    // 小鹤 6 音节（达 GENERATED_LEAD_MIN_SYLLABLES）：wo=wo, xiang=xl, kai=kd, fa=fa, shi=ui, jie=jp
-    engine.set_input("woxlkdfauijp");
-    let query = engine.query().unwrap();
-    assert_eq!(query.candidates.items[0].text, "我想开发视界");
-    assert_eq!(query.candidates.items[0].kind, CandidateKind::Generated);
-
-    let top = query.candidates.items[0].clone();
-    assert_eq!(engine.commit(&top), "我想开发视界");
-    assert!(engine.composition().is_empty());
-}
-
-#[test]
 fn shuangpin_english_tail_commits_and_displays_cleanly() {
     let dictionary = Dictionary::parse(
         "我\two\t90000\n的\tde\t90000\n我的\two de\t90000\n比起\tbi qi\t90000\n比奇堡\tbi qi bao\t80000\n",

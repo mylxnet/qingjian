@@ -4,10 +4,6 @@ use std::time::{Duration, Instant};
 
 use qingjian_core::{Candidate, Engine, Query};
 
-/// 等联想结果的轮询间隔与上限。CLI 是同步工具，等一等无妨；输入法里是定时器轮询、不等。
-const PREDICTION_POLL: Duration = Duration::from_millis(20);
-const PREDICTION_WAIT: Duration = Duration::from_secs(8);
-
 /// 查询并打印一段拼音的候选、译文和耗时。返回查询结果供后续上屏用。
 ///
 /// 输入里的 `|` 表示光标位置（`ni|hao`），用来验证光标停在中间时的候选。
@@ -79,7 +75,6 @@ pub fn show(engine: &mut Engine, input: &str, limit: usize) -> Option<Query> {
         report.total,
         fmt_duration(t.total() + report.elapsed),
     );
-    show_prediction(engine, &query.candidates.items);
     Some(query)
 }
 
@@ -162,35 +157,6 @@ pub fn show_typing(engine: &mut Engine, input: &str) {
     engine.set_input("");
 }
 
-/// 发一次联想并等结果打印出来。没接 Predictor 时什么都不做。
-pub fn show_prediction(engine: &mut Engine, candidates: &[Candidate]) {
-    let Some(_sequence) = engine.request_prediction(None, candidates) else {
-        return;
-    };
-    let start = Instant::now();
-    while start.elapsed() < PREDICTION_WAIT {
-        if let Some(prediction) = engine.poll_prediction() {
-            if prediction.is_empty() {
-                println!("  ☁ （无联想）");
-            }
-            for word in &prediction.words {
-                let reading = word
-                    .reading
-                    .clone()
-                    .unwrap_or_else(|| word.syllables.join(" "));
-                println!("  ☁ {}  ({reading})", word.text);
-            }
-            if let Some(sentence) = &prediction.sentence {
-                println!("  ☁ 整句: {sentence}");
-            }
-            println!("  predict {}", fmt_duration(start.elapsed()));
-            return;
-        }
-        std::thread::sleep(PREDICTION_POLL);
-    }
-    println!("  ☁ （联想超时）");
-}
-
 /// 候选词左对齐，右侧是「词性 译文」，多条释义用 · 分隔。
 ///
 /// 音标排在**最后**（`cargo [en] n. 货物 /ˈkɑrˌɡoʊ/`）：它是辅助信息，铺在译文后面读起来
@@ -240,11 +206,9 @@ fn format_candidate(candidate: &Candidate, width: usize) -> String {
     let marker = match candidate.kind {
         qingjian_core::CandidateKind::Chinese | qingjian_core::CandidateKind::Code => "",
         qingjian_core::CandidateKind::English => "[en] ",
-        qingjian_core::CandidateKind::Cloud => "☁ ",
         qingjian_core::CandidateKind::Shortcut => "[v] ",
         qingjian_core::CandidateKind::Custom(_) => "[custom] ",
         qingjian_core::CandidateKind::Sentence => "[句] ",
-        qingjian_core::CandidateKind::Generated => "[生成] ",
         qingjian_core::CandidateKind::Emoji
         | qingjian_core::CandidateKind::Kaomoji
         | qingjian_core::CandidateKind::Symbol => "",

@@ -218,7 +218,7 @@ fn input_log_records_the_session_and_page_turns() {
     let entries = entries.lock().unwrap();
     assert!(matches!(
         &entries[0],
-        InputLogEntry::Session { v: INPUT_LOG_VERSION, version, platform, model: false, scheme }
+        InputLogEntry::Session { v: INPUT_LOG_VERSION, version, platform, scheme }
             if version == "0.1.1" && platform == "cli" && scheme.is_empty()
     ));
     let InputLogEntry::Commit(commit) = &entries[1] else {

@@ -2,11 +2,10 @@
 
 use crate::engine::choice::char_emission;
 use crate::engine::keys::{choice_key, reads_as_typed};
-use crate::engine::query::generating::GeneratedSentences;
 use crate::engine::query::{EnglishTail, leading_english};
 use crate::engine::{
-    ALTERNATE_MIN_SYLLABLES, CHOICE_SENTENCE_CANDIDATES, Learner, RESCORE_PATHS,
-    SENTENCE_CANDIDATES, TIED_SEGMENTATIONS,
+    ALTERNATE_MIN_SYLLABLES, CHOICE_SENTENCE_CANDIDATES, Learner, SENTENCE_CANDIDATES,
+    TIED_SEGMENTATIONS,
 };
 use crate::sentence::Conversion;
 use crate::{Candidate, CandidateKind, Engine, Segmentation, parser, sentence};
@@ -71,61 +70,11 @@ impl Engine {
             _ => {
                 // 整段本身就是英文词（`database`）：备选整句会把那条英文候选再往后挤，只给一条
                 let alternates = !self.scope_is_english_word();
-                let sentences =
+                let mut sentences =
                     self.plain_sentence(items, best, typos, alternates, best_conversion);
                 let position = leading_english(items);
-                // 词图读不通整段时模型直接生成的整句排在词图那几条前面：这时词图给的是把英文段
-                // 硬读成拼音的结果（`yongdockerbushuhenfangbian` → 用的哦乘客仍不熟很方便），排它前面没有可惜的
-                // `typos` 为假就是拼写纠错已经生效（见调用处），那时 `best` 是纠正后的切分
-                // 接了生成器时拼音干净的输入也是生成的在前，没打完、纠正过的词图在前（见 `generated_sentence_candidates`）
-                let GeneratedSentences {
-                    candidates: generated,
-                    lead,
-                    mode: gen_mode,
-                    clean: gen_clean,
-                    model_keys,
-                } = self.generated_sentence_candidates(best, keys, !typos, tail_empty, &sentences);
-                let mut sentences = sentences;
-                let mut ordered: Vec<Candidate> = Vec::new();
-                let mixed = !generated.is_empty();
-                let can_fuse = gen_clean
-                    && mixed
-                    && !self.language_model.is_empty()
-                    && generated.iter().all(|(_, s)| s.is_finite());
-                if can_fuse {
-                    ordered = self.fuse_generated_and_lattice(
-                        items,
-                        position,
-                        best,
-                        &model_keys,
-                        gen_mode,
-                        generated,
-                        sentences,
-                        !lead,
-                    );
-                } else {
-                    if !lead {
-                        // 词图没出整句时生成的跟在原来排第一的那个候选后面
-                        if !sentences.is_empty() {
-                            ordered.push(sentences.remove(0));
-                        } else if position < items.len() {
-                            ordered.push(items.remove(position));
-                        }
-                    }
-                    // 不融合时只取前 2 条生成整句
-                    for (g, _) in generated.into_iter().take(2) {
-                        if items.iter().chain(ordered.iter()).any(|c| c.text == g.text) {
-                            continue;
-                        }
-                        match sentences.iter().position(|c| c.text == g.text) {
-                            Some(i) => ordered.push(sentences.remove(i)),
-                            None => ordered.push(g),
-                        }
-                    }
-                    ordered.extend(sentences);
-                }
                 // 整段候选共用同一套选择记忆（字面键与纠正后读音取大者）：
-                // 1. 整句与生成整句列表内部先把用户显式选得更多的候选提到首位（在截断 SENTENCE_CANDIDATES 之前）；
+                // 1. 整句列表内部先把用户显式选得更多的候选提到首位（在截断 SENTENCE_CANDIDATES 之前）；
                 // 2. 再决定词级首选是否留在首条整句之前（见 `chosen_word_beats_sentence`）。
                 let letters = choice_key(keys, keys.len());
                 let best_letters = best.joined("");
@@ -137,25 +86,14 @@ impl Engine {
                         literal
                     }
                 };
-                self.promote_chosen_sentence(&mut ordered, &choice_of);
-                if mixed {
-                    // 生成的加词图的整句一起最多 SENTENCE_CANDIDATES 条，不把第一页的词挤走（#769）
-                    let mut kept = 0;
-                    ordered.retain(|c| {
-                        if !matches!(c.kind, CandidateKind::Sentence | CandidateKind::Generated) {
-                            return true;
-                        }
-                        kept += 1;
-                        kept <= SENTENCE_CANDIDATES
-                    });
-                }
-                let lead_choice = ordered.first().map_or(0, |s| choice_of(&s.text));
+                self.promote_chosen_sentence(&mut sentences, &choice_of);
+                let lead_choice = sentences.first().map_or(0, |s| choice_of(&s.text));
                 let word_first = items.get(position).is_some_and(|c| {
                     c.syllables.len() == best.syllables.len()
                         && self.chosen_word_beats_sentence(c, choice_of(&c.text), lead_choice)
                 });
                 let position = position + usize::from(word_first);
-                for (offset, candidate) in ordered.into_iter().enumerate() {
+                for (offset, candidate) in sentences.into_iter().enumerate() {
                     items.insert((position + offset).min(items.len()), candidate);
                 }
             }
@@ -308,17 +246,14 @@ impl Engine {
             let corrected = if as_typed_paths && altered {
                 raw_corrected
             } else {
-                if !as_typed_paths && wanted == 1 && !abbr_lattice && !self.reranks_paths() {
+                if !as_typed_paths && wanted == 1 && !abbr_lattice {
                     precomputed_typo_paths = Some(raw_corrected.into_iter().collect());
                 }
                 None
             };
             (as_typed_paths, corrected)
         } else {
-            if !abbr_lattice
-                && wanted == 1
-                && !self.reranks_paths()
-                && let Some(conversion) = precomputed_typos
+            if !abbr_lattice && wanted == 1 && let Some(conversion) = precomputed_typos
             {
                 if typos {
                     precomputed_typo_paths = Some(conversion.into_iter().collect());
@@ -569,9 +504,6 @@ impl Engine {
     }
 
     /// 同 [`Self::convert_sentence`]，`whole` 为真时末尾单字母也读（[`sentence::convert_whole`]），只给比分用。
-    /// 接了神经重打分器时取前 [`RESCORE_PATHS`] 条路径，按「路径分 + λ·(神经分 − 静态分)」重排（[`Self::rescore_paths`]）：
-    /// 神经分替换的是静态二元模型那部分判断，个人 n-gram 插值、用户加分、敲错代价原样保留。
-    /// 返回重排后的第一条；`score` 始终是静态尺度的路径分，神经分不写进去，跨读法的比较才还成立。
     pub(in crate::engine) fn convert_sentence_with(
         &self,
         patterns: &[qingjian_dictionary::SyllablePattern<'_>],
@@ -647,11 +579,7 @@ impl Engine {
     ) -> Vec<Conversion> {
         let dictionaries = self.all_dictionaries();
         let expanded = self.expand_positions(patterns, typos);
-        let k = if self.reranks_paths() {
-            RESCORE_PATHS.max(want)
-        } else {
-            want
-        };
+        let k = want;
         let table = self.char_table(patterns);
         let emission = |start: usize, text: &str, syllables: &[String]| {
             table.as_deref().map_or(0.0, |table| {
@@ -680,10 +608,6 @@ impl Engine {
         if paths.len() > 1 {
             let floor = paths[0].score - self.neural_margin;
             paths.retain(|p| p.score >= floor);
-            // 条件是这批路径共同解释的那段按键，不是整个作用域：英文尾巴那条只转换了 head，
-            // 拿整段当条件会让它凭空背上没覆盖的字母
-            let keys: String = patterns.iter().map(|p| p.text).collect();
-            self.rescore_paths(&mut paths, &keys);
         }
         paths
     }
@@ -760,10 +684,7 @@ impl Engine {
         let mut best_index: Option<usize> = None;
         let mut best_choice = lead_choice;
         for (index, candidate) in ordered.iter().enumerate().skip(1) {
-            if !matches!(
-                candidate.kind,
-                CandidateKind::Sentence | CandidateKind::Generated
-            ) {
+            if candidate.kind != CandidateKind::Sentence {
                 continue;
             }
             let chosen = choice_of(&candidate.text);

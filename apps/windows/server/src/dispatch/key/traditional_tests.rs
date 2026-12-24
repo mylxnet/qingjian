@@ -77,9 +77,6 @@ fn disabled_or_rebound_traditional_key_leaves_other_shortcuts_to_app() {
         KeyOutcome::Consumed
     );
     assert!(router.config.traditional);
-    let mut config = qingjian_platform::Config::default();
-    config.shortcut.toggle_traditional = Some(config.shortcut.translate_selection);
-    assert!(RouterConfig::from(&config).toggle_traditional.is_none());
 }
 
 #[test]

@@ -8,13 +8,9 @@ use bamboo_slip::{
     App, FamilyList, FamilyTable, Key, Look, ParentWindow, RenderError, TextPainter, Ui, Waker,
 };
 
-use qingjian_download::Item;
-use qingjian_download::dicts::is_safe_link;
-
 use super::{SIZES, Settings};
 
 use crate::i18n::tr;
-use crate::jobs::download::{describe, notify};
 use crate::library::{self, Library};
 use crate::message::{FieldId, Message, Popup, SizeKind};
 use crate::system::action::{self, Action};
@@ -35,18 +31,13 @@ impl App for Settings {
 
     fn update(&mut self, message: Message) -> bool {
         let armed = self.armed.take();
-        let remove_armed = self.remove_armed.take();
-        let dict_remove_armed = self.dict_remove_armed.take();
         if !matches!(
             message,
             Message::Run(_)
                 | Message::ImportTheme
                 | Message::ImportConfig
                 | Message::ExportConfig
-                | Message::TestCloud
                 | Message::CheckUpdate
-                | Message::DownloadModel(_)
-                | Message::DownloadDict(_)
                 | Message::Import(_)
                 | Message::ExportDict(_)
                 | Message::VocabularyExport(_)
@@ -195,112 +186,15 @@ impl App for Settings {
                     ));
                 }
             }
-            Message::DownloadModel(id) => {
-                let entry = self.model_index.entry(&id);
-                let target = entry.as_ref().and_then(|entry| entry.target());
-                let started = match target {
-                    Some(target) => {
-                        // Windows 上知意 CPU 快路径会持续 mmap 权重文件；原地更新正开着的模型时先临时关掉，
-                        // 让后台输入法释放句柄后再换目录，更新完成或取消/失败时再恢复开启。
-                        let pause_active = cfg!(windows)
-                            && entry
-                                .as_ref()
-                                .is_some_and(|e| e.installed() && self.model_on(e));
-                        let result = self
-                            .download
-                            .start(target, notify(self.waker.clone()))
-                            .map_err(|error| describe(&error));
-                        if result.is_ok() && pause_active {
-                            self.use_model(None);
-                            self.paused_for_update = Some(id);
-                        }
-                        result
-                    }
-                    None => Err(tr("download.not_needed").to_owned()),
-                };
-                if let Err(error) = started {
-                    self.notice = Some(("download", error));
-                }
-            }
-            Message::FetchModelIndex => self.model_index.start(notify(self.waker.clone())),
-            Message::FetchDictIndex => self.dict_index.start(notify(self.waker.clone())),
-            Message::DownloadDict(id) => {
-                if let Some(entry) = self.dict_index.entry(&id)
-                    && let Err(error) = self
-                        .download
-                        .start(entry.target(), notify(self.waker.clone()))
-                {
-                    self.notice = Some(("dicts_download", describe(&error)));
-                }
-            }
-            Message::DictShelf(shelf) => self.dict_shelf = shelf,
-            Message::RemoveDownload(id) => {
-                if dict_remove_armed.as_ref() != Some(&id) {
-                    self.dict_remove_armed = Some(id);
-                } else if let Some(entry) = self.dict_index.entry(&id) {
-                    let stem = entry.stem();
-                    let removed = if entry.glossary_language().is_some() {
-                        library::remove_glossary(&stem)
-                    } else {
-                        library::remove(library::Kind::Dictionary, &stem)
-                    };
-                    if let Err(error) = removed {
-                        self.notice = Some(("dicts_download", error));
-                    }
-                    self.library = Library::scan();
-                }
-            }
             Message::OpenLink(url) => {
-                if is_safe_link(&url)
+                if url.starts_with("https://")
                     && let Err(error) = action::open(&url)
                 {
-                    self.notice = Some(("dicts_download", error));
-                }
-            }
-            Message::CancelDownload(item) => {
-                self.download.cancel(&item);
-                if let Item::Model(id) = &item
-                    && self.paused_for_update.as_deref() == Some(id.as_str())
-                {
-                    let paused = self.paused_for_update.take();
-                    if let Some(entry) = paused.and_then(|id| self.model_index.entry(&id))
-                        && entry.installed()
-                    {
-                        self.use_model(Some(&entry));
-                    }
-                }
-            }
-            Message::UseModel(id) => {
-                let entry = id.and_then(|id| self.model_index.entry(&id));
-                self.use_model(entry.as_ref());
-            }
-            Message::RemoveModel(id) => {
-                if remove_armed.as_ref() != Some(&id) {
-                    self.remove_armed = Some(id);
-                } else if let Some(entry) = self.model_index.entry(&id) {
-                    // 先关掉再删，输入法不会去读删了一半的目录
-                    if self.model_on(&entry) {
-                        self.use_model(None);
-                    }
-                    if let Err(error) = entry.remove() {
-                        self.notice = Some(("download", error));
-                    }
+                    self.notice = Some(("library", error));
                 }
             }
             Message::Commit(id) => self.commit(id),
             Message::Cancel(id) => self.reset_field(id),
-            Message::TestCloud => {
-                if !self.cloud_test.running() {
-                    let text = match self
-                        .cloud_test
-                        .start(&self.config.predict, self.waker.clone())
-                    {
-                        Ok(()) => tr("cloud.testing").to_owned(),
-                        Err(error) => error,
-                    };
-                    self.notice = Some(("cloud", text));
-                }
-            }
             Message::Set(section, key, value) => {
                 self.menu = None;
                 if section == "general" && key == "theme" {
@@ -344,16 +238,13 @@ impl App for Settings {
             }
             Message::Run(action) => {
                 // 清空要点两下：第一下只是把按钮换成确认
-                if matches!(action, Action::ClearInputLog | Action::ClearClipboard)
-                    && armed != Some(action)
-                {
+                if action == Action::ClearInputLog && armed != Some(action) {
                     self.armed = Some(action);
                     self.notice = None;
                 } else {
                     self.notice = action.run(&self.path).map(|text| (action.slot(), text));
                 }
             }
-            Message::ExcludeClipboardApp => self.exclude_clipboard_app(),
             Message::ToggleSources => self.sources_open = !self.sources_open,
             Message::Expand(key) => {
                 if let Some(at) = self.expanded.iter().position(|open| *open == key) {
@@ -362,7 +253,6 @@ impl App for Settings {
                     self.expanded.push(key);
                 }
             }
-            Message::StatsCloud(cloud) => self.stats_cloud = cloud,
             Message::Search(edit) => {
                 self.search.edit.apply(&edit);
                 if !self.search.active() {
@@ -420,13 +310,9 @@ impl App for Settings {
         text.use_families(&Arc::new(table));
     }
 
-    /// 窗口起来、拿到叫醒的句柄时取一次词库与模型清单：进「词库」「实验功能」页时多半已经取好了。
-    /// 有上次缓存的清单就先按它补下升级前开着的词库。
+    /// 窗口起来、拿到叫醒的句柄时记下来，后台任务完成时用它叫醒窗口。
     fn set_waker(&mut self, waker: Waker) {
-        self.dict_index.start(notify(Some(waker.clone())));
-        self.model_index.start(notify(Some(waker.clone())));
         self.waker = Some(waker);
-        self.restore_next();
     }
 
     fn set_window(&mut self, window: ParentWindow) {
@@ -435,10 +321,6 @@ impl App for Settings {
 
     fn wake(&mut self) -> bool {
         let mut changed = self.search.expire(Instant::now());
-        if let Some(text) = self.cloud_test.finish() {
-            self.notice = Some(("cloud", text));
-            changed = true;
-        }
         if let Some(report) = self.import.finish() {
             self.imported(report);
             changed = true;
@@ -449,51 +331,6 @@ impl App for Settings {
             }
             changed = true;
         }
-        // 下载线程每报一次进度都叫醒一次，重画进度条
-        changed |= self.download.stage().is_some();
-        match self.download.finished() {
-            // 下好了直接用上它：用户点下载就是想用
-            Some(Item::Model(id)) => {
-                if self.paused_for_update.as_deref() == Some(id.as_str()) {
-                    self.paused_for_update = None;
-                }
-                let entry = self.model_index.entry(&id);
-                self.use_model(entry.as_ref());
-                self.restore_next();
-            }
-            // 下好的词库和导入的一样缺省开着，重扫清单显示出来
-            Some(Item::Dict(id)) => {
-                self.library = Library::scan();
-                self.restore.done(&id);
-                self.restore_next();
-            }
-            None => {
-                if let Some(id) = self.paused_for_update.as_ref() {
-                    let item = Item::Model(id.clone());
-                    let still_running = matches!(
-                        self.download.stage_of(&item),
-                        Some(
-                            qingjian_download::Stage::Downloading { .. }
-                                | qingjian_download::Stage::Queued
-                                | qingjian_download::Stage::Installing
-                        )
-                    );
-                    if !still_running {
-                        let paused = self.paused_for_update.take();
-                        if let Some(entry) = paused.and_then(|id| self.model_index.entry(&id))
-                            && entry.installed()
-                        {
-                            self.use_model(Some(&entry));
-                        }
-                    }
-                }
-            }
-        }
-        if self.dict_index.take_finished() {
-            changed = true;
-            self.restore_next();
-        }
-        changed |= self.model_index.take_finished();
         if let Some(text) = self.update.finish(&self.config.update) {
             self.notice = Some(("update", text));
             changed = true;

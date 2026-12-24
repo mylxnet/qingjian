@@ -184,7 +184,7 @@ fn dictionary_changes_do_not_retry_broken_config() {
 fn learning_language_off_reloads_and_disables_all_translation_directions() {
     use qingjian_core::{CandidateKind, Language};
     use qingjian_dictionary::WordList;
-    use qingjian_translate::{Glossary, LayeredTranslator, PersonalGlossary};
+    use qingjian_translate::Glossary;
 
     let dir = std::env::temp_dir().join(format!(
         "qingjian-translation-reload-{}",
@@ -194,10 +194,8 @@ fn learning_language_off_reloads_and_disables_all_translation_directions() {
     std::fs::create_dir_all(&generated).unwrap();
     let en_path = generated.join("glossary-en.tsv");
     let zh_path = generated.join("glossary-zh.tsv");
-    let vi_path = generated.join("vietnamese-chinese.tsv");
     std::fs::write(&en_path, "你好\thello\n").unwrap();
     std::fs::write(&zh_path, "hello\t你好\n").unwrap();
-    std::fs::write(&vi_path, "xin\t请\n").unwrap();
 
     let config_path = dir.join("config.toml");
     std::fs::write(
@@ -220,11 +218,6 @@ fn learning_language_off_reloads_and_disables_all_translation_directions() {
         ));
     engine.set_english_in_chinese(true);
     let mut router = Router::new(engine, RouterConfig::from(&config));
-    router.set_vietnamese_words(Some(WordList::parse("xin\txin\t500\n").unwrap()));
-    router.set_vietnamese_glossary(Some(LayeredTranslator::new(
-        Glossary::from_path(Language::Chinese, &vi_path).unwrap(),
-        PersonalGlossary::in_memory(Language::Chinese),
-    )));
     router.watch_config(
         &config,
         config_path.clone(),
@@ -256,21 +249,6 @@ fn learning_language_off_reloads_and_disables_all_translation_directions() {
             .find(|c| c.kind == CandidateKind::English && c.text == "hello")
             .unwrap();
         assert_eq!(hello.translation.is_some(), expect_gloss);
-
-        router.vietnamese.clear();
-        for ch in "xin".chars() {
-            router.vietnamese.push(ch);
-        }
-        router.sync_vietnamese_preedit();
-        let vi_frame = router.self_drawn_frame();
-        let xin = vi_frame
-            .candidates
-            .items
-            .iter()
-            .find(|c| c.text == "xin")
-            .unwrap();
-        assert_eq!(xin.translation.is_some(), expect_gloss);
-        router.vietnamese.clear();
     };
 
     assert_state(&mut router, true, true, false);

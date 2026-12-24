@@ -10,7 +10,6 @@ pub use size_kind::SizeKind;
 
 use bamboo_slip::{Edit, KeyPress};
 use qingjian_core::Language;
-use qingjian_download::Item;
 
 use crate::library::Kind;
 use crate::page_id::PageId;
@@ -46,7 +45,6 @@ pub enum Message {
     Commit(FieldId),
     /// Esc：扔掉没存的改动。
     Cancel(FieldId),
-    TestCloud,
     /// 开始录这个快捷键。
     Record(Shortcut),
     /// 录制中按下的键。
@@ -86,34 +84,12 @@ pub enum Message {
     /// 表达式、问字两个模式键之一换成这个字母（撞了就对调）。
     ModeKey(&'static str, char),
     CheckUpdate,
-    /// 实验功能里下载这个模型（模型清单里的 id；失败后的「重试」也是它）。
-    DownloadModel(String),
-    /// 「实验功能」页手动刷新模型清单。
-    FetchModelIndex,
-    /// 「词库」页从词库仓库取可下载的词库清单（失败后的「重试」也是它）。
-    FetchDictIndex,
-    /// 「词库」页下载清单里的这一本（id；更新与重试也是它）。
-    DownloadDict(String),
-    /// 删掉下载的这一本（id；第一下只是确认）。
-    RemoveDownload(String),
-    /// 「词库」页「可下载的」换标签：词库或释义表。
-    DictShelf(crate::jobs::dict_index::Shelf),
     /// 点了作者名：交给系统打开这个主页（打开前再核一次地址）。
     OpenLink(String),
-    /// 取消正在下的模型或词库。
-    CancelDownload(Item),
-    /// 删掉下好的模型（id；第一下只是确认）。
-    RemoveModel(String),
-    /// 实验功能里开一个模型（id；`None` 是关掉，不用模型）。
-    UseModel(Option<String>),
     /// 展开 / 收起 Windows 的一张展开卡片（从属项收在里面）。
     Expand(bamboo_slip::Key),
     /// 展开 / 收起「关于」页的数据来源。
     ToggleSources,
-    /// 选一个程序，从它复制的内容不进剪贴板历史。
-    ExcludeClipboardApp,
-    /// 统计页切到「云服务」层（`false` 回「输入」层）。
-    StatsCloud(bool),
     /// 搜索框里打字。
     Search(Edit),
     /// 搜索框里回车：跳到 ↑ ↓ 选到的那条，没选过跳第一条。

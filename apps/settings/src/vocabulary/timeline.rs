@@ -1,4 +1,4 @@
-//! 时间线的数：某天的相遇、当天第一次见到的生词、连续输入几天、按小时的色带，以及前后有记录的日子。
+//! 时间线的数：某天的相遇、当天第一次见到的生词、按小时的色带，以及前后有记录的日子。
 
 use jiff::civil::Date;
 use qingjian_learning::{LoggedEncounter, VocabularyEntry};
@@ -21,23 +21,6 @@ impl Vocabulary {
             .words(self.language)
             .filter(|(_, entry)| entry.first == self.day)
             .count()
-    }
-
-    /// 到那天为止连着打字的天数；那天没打就从前一天往回数。
-    pub fn streak(&self) -> usize {
-        let mut day = self.day;
-        if !self.typed_days.contains(&day) {
-            day = day.yesterday().unwrap_or(day);
-        }
-        let mut count = 0;
-        while self.typed_days.contains(&day) {
-            count += 1;
-            match day.yesterday() {
-                Ok(previous) => day = previous,
-                Err(_) => break,
-            }
-        }
-        count
     }
 
     /// 那天每个钟点的相遇次数。

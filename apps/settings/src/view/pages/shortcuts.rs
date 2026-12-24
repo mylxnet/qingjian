@@ -118,23 +118,7 @@ pub fn shortcuts(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, Rende
             Some(tr("shortcuts.translation_second_info")),
             false,
         )?,
-        recorder(
-            ui,
-            page,
-            Shortcut::TranslateSelection,
-            Some(tr("shortcuts.translate_selection_info")),
-            false,
-        )?,
     ]);
-    if Feature::CloudRequestControls.here() {
-        rows.push(recorder(
-            ui,
-            page,
-            Shortcut::Predict,
-            Some(tr("shortcuts.predict_info")),
-            false,
-        )?);
-    }
     if Feature::Pronounce.here() {
         rows.push(recorder(
             ui,
@@ -150,15 +134,6 @@ pub fn shortcuts(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, Rende
             page,
             Shortcut::PickChar,
             Some(tr("shortcuts.pick_char_info")),
-            false,
-        )?);
-    }
-    if Feature::TranslatePanel.here() {
-        rows.push(recorder(
-            ui,
-            page,
-            Shortcut::TranslatePanel,
-            Some(tr("shortcuts.translate_panel_info")),
             false,
         )?);
     }

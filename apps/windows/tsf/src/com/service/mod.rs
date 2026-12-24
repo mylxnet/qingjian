@@ -87,12 +87,6 @@ pub struct TextService {
     /// 语言 profile 通知挂上后的 cookie；挂一次就够（见 [`super::profile`]）。
     profile_cookie: Cell<Option<u32>>,
 
-    /// 登记成保留键的「翻译选中文字」组合；停用时撤掉（见 [`preserved`](crate::com::key::preserved)）。
-    translate_combo: Cell<Option<KeyCombo>>,
-
-    /// 登记成保留键的「翻译组」组合（没在组句时打开符号面板的翻译组）。
-    translate_panel_combo: Cell<Option<KeyCombo>>,
-
     /// 已登记的简繁切换键，配置变化时原地替换。
     traditional_combo: Cell<Option<KeyCombo>>,
 
@@ -101,9 +95,6 @@ pub struct TextService {
 
     /// 已登记的标点切换保留键。
     punctuation_combo: Cell<Option<KeyCombo>>,
-
-    /// 已成功登记的手动 AI 保留键；设置未变时也可补登记。
-    predict_combo: Cell<Option<KeyCombo>>,
 
     /// 已登记的带 Alt 发音保留键；只在组句时接管。
     pronounce_combo: Cell<Option<KeyCombo>>,
@@ -187,14 +178,8 @@ pub(super) fn on_thread_focus(foreground: bool) {
 /// 轮询发现前台会话没连着 Server（见 [`super::poll`]）：补连一次。
 pub(super) fn on_reconnect_tick() {
     with_active(|service| {
-        service.resolve_pending_shift();
         service.ensure_connected();
     });
-}
-
-/// 每拍落实超过 150 ms 的 Shift 单击。
-pub(super) fn on_shift_tick() {
-    with_active(TextService_Impl::resolve_pending_shift);
 }
 
 /// 轮询在前台的一拍（见 [`super::poll`]）：任务栏深浅变了就让中 / 英图标重画。
@@ -203,8 +188,8 @@ pub(super) fn on_theme_tick() {
 }
 
 /// 轮询取到了 Server 的全局模式（见 [`super::poll`]）；与当前相同就不动。
-pub(super) fn on_mode_sync(english: bool, vietnamese: Option<bool>) {
-    with_active(|service| service.adopt_mode(english, vietnamese));
+pub(super) fn on_mode_sync(english: bool) {
+    with_active(|service| service.adopt_mode(english));
 }
 
 /// 轮询取回了 Server 下发的按键行为设置（见 [`super::poll`]）：切换键 / 内置英文模式改了就地应用。
@@ -240,12 +225,9 @@ impl TextService {
             focus_sink: RefCell::new(None),
             key_tap: KeyTap::default(),
             profile_cookie: Cell::new(None),
-            translate_combo: Cell::new(None),
-            translate_panel_combo: Cell::new(None),
             traditional_combo: Cell::new(None),
             switch_preserved: Cell::new(false),
             punctuation_combo: Cell::new(None),
-            predict_combo: Cell::new(None),
             pronounce_combo: Cell::new(None),
             single_chars_preserved: Cell::new(None),
             next_word_preserved: Cell::new(None),

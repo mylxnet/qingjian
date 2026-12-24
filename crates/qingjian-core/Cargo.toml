@@ -25,7 +25,6 @@ thiserror.workspace = true
 tracing.workspace = true
 tyme4rs.workspace = true
 uuid.workspace = true
-vi.workspace = true
 
 [dev-dependencies]
 toml.workspace = true

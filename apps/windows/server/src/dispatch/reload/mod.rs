@@ -1,5 +1,5 @@
 //! 配置热加载：空闲时看 `config.toml` 的 mtime，改了就重读并应用（与 macOS 壳对齐）。
-//! 便宜的设置无条件重设；云联想 / 释义表按配置变化重建，附加词库也检查文件增删与更新。热加载状态在 [`ConfigReload`]。
+//! 便宜的设置无条件重设；释义表按配置变化重建，附加词库也检查文件增删与更新。热加载状态在 [`ConfigReload`]。
 
 mod state;
 
@@ -10,9 +10,8 @@ use qingjian_render::ThemeLibrary;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
-use qingjian_core::{Engine, Language, NoGlossFiller, NoPredictor, NoTranslator};
+use qingjian_core::{Engine, Language, NoTranslator};
 use qingjian_platform::Config;
-use qingjian_predict::{API_USAGE_FILE, CloudGlossFiller, CloudPredictor, PredictConfig};
 
 pub(super) use self::state::ConfigReload;
 pub use self::state::DataDirs;
@@ -29,37 +28,6 @@ fn mtime(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path)
         .and_then(|meta| meta.modified())
         .ok()
-}
-
-/// 按 `[predict]` 接云联想与释义兜底；关着或缺密钥就退回本地实现。启动与热加载共用。
-pub fn attach_cloud(engine: &mut Engine, predict: &PredictConfig, usage_path: Option<PathBuf>) {
-    if !predict.enabled {
-        tracing::info!("云联想未开启（[predict] enabled = false）");
-        engine.set_predictor(Box::new(NoPredictor));
-        engine.set_gloss_filler(Box::new(NoGlossFiller));
-        return;
-    }
-    match CloudPredictor::new_with_usage(predict, usage_path.clone()) {
-        Ok(predictor) => {
-            engine.set_predictor(Box::new(predictor));
-            tracing::info!(model = %predict.model, "云联想已接入");
-        }
-        Err(error) => {
-            tracing::warn!(%error, "云联想接入失败（缺 API key？），退回本地候选");
-            engine.set_predictor(Box::new(NoPredictor));
-        }
-    }
-    if predict.enabled {
-        match CloudGlossFiller::new_with_usage(predict, usage_path) {
-            Ok(filler) => engine.set_gloss_filler(Box::new(filler)),
-            Err(error) => {
-                tracing::warn!(%error, "释义兜底未启用");
-                engine.set_gloss_filler(Box::new(NoGlossFiller));
-            }
-        }
-    } else {
-        engine.set_gloss_filler(Box::new(NoGlossFiller));
-    }
 }
 
 /// 学习语言变了就换释义表：关是不翻译；换语言重装随包 + 个人释义表，没有这门语言的表或装不上就保持原样。
@@ -113,7 +81,7 @@ impl Router {
             .map(|reload| reload.config_path.as_path())
     }
 
-    /// 开启热加载：记下路径与当前已应用的 predict / dictionaries / aux_code / 学习语言，
+    /// 开启热加载：记下路径与当前已应用的 dictionaries / aux_code / 学习语言，
     /// 以及启动用的那批数据目录。目录必须与启动同款语义（`dicts/` / `codes/`），
     /// 热加载才找得到文件。
     pub fn watch_config(
@@ -142,7 +110,6 @@ impl Router {
             code_files,
             code_word_files,
             last_mtime,
-            applied_predict: config.predict.clone(),
             applied_dictionaries: config.dictionaries.clone(),
             applied_aux_code: config.aux_code.clone(),
             dictionary_files,
@@ -214,7 +181,6 @@ impl Router {
         if codes_changed {
             self.reload_aux_codes();
         }
-        self.reload_model_if_files_changed();
         if !config_changed {
             if words_changed && let Ok(config) = Config::load(&path) {
                 self.reload_schemes(&config);
@@ -255,7 +221,6 @@ impl Router {
 
     /// 应用新配置。学习语言变了换释义表（词汇等级表启动时已全装，不用换）。
     fn apply_config(&mut self, config: &Config) {
-        crate::clipboard_process::sync(config.clipboard.enabled);
         self.engine.set_fuzzy(config.fuzzy.clone());
         // Windows 端此前漏装 custom_phrases（macOS 端 apply_config 有）；失败只记日志，保持原短语
         if let Err(error) = self
@@ -327,8 +292,6 @@ impl Router {
             .set_shuangpin_full_pinyin(config.general.shuangpin_full_pinyin);
         self.engine
             .set_hold_selections(config.general.hold_selections);
-        self.engine
-            .set_context_memory(config.model.context_memory_seconds);
         let previous = self.config.render_settings();
         let next = RouterConfig::from(config);
         self.reload_mode(&next);
@@ -344,21 +307,11 @@ impl Router {
             self.candidates.configure(settings);
         }
         self.reconcile_status();
-        self.apply_model_config(&config.model);
 
         let Some(reload) = &mut self.reload else {
             return;
         };
         reload.update = config.update.clone();
-        if config.predict != reload.applied_predict {
-            let usage_path = reload
-                .dirs
-                .user
-                .as_ref()
-                .map(|user| user.records().join(API_USAGE_FILE));
-            attach_cloud(&mut self.engine, &config.predict, usage_path);
-            reload.applied_predict = config.predict.clone();
-        }
         let language = assembly::learning_language(config);
         if language != reload.applied_language
             && swap_translator(&mut self.engine, language, &reload.root, &reload.dirs)

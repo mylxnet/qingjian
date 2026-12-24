@@ -1,4 +1,4 @@
-//! 竹青外观的侧栏：logo 与「青简」、搜索框、各页的导航项（当前页左边叠一段竹节），最下面是界面语言。
+//! 竹青外观的侧栏：logo 与「青简」、搜索框、各页的导航项（当前页左边叠一段竹节）。
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use bamboo_slip::{
     BoxPaint, Fill, FontSpec, FontWeight, NavItem, RenderError, TITLEBAR, TextStyle, Ui, Visual,
 };
 
-use super::{language, results, search_field};
+use super::{results, search_field};
 use crate::i18n::tr;
 use crate::message::Message;
 use crate::page_id::PageId;
@@ -48,7 +48,6 @@ pub fn sidebar(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError>
         Visual::Group,
         &[],
     )?;
-    let language = language(ui, page)?;
     let (vertical, horizontal) = (page.px(16.0), page.px(14.0));
     ui.scene().node(
         Style {
@@ -68,7 +67,7 @@ pub fn sidebar(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError>
             ..Style::default()
         },
         Visual::solid(page.palette.sidebar, 0.0),
-        &[brand, search, list, spacer, language],
+        &[brand, search, list, spacer],
     )
 }
 

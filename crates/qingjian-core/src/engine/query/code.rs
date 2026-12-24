@@ -243,13 +243,11 @@ impl Engine {
     }
 }
 
-/// 给中文候选（字词、整句、生成）标上形码编码，已带码段的不动。
+/// 给中文候选（字词、整句）标上形码编码，已带码段的不动。
 fn annotate_code_hints(scheme: &CodeScheme, items: &mut [Candidate]) {
     for candidate in items {
-        if matches!(
-            candidate.kind,
-            CandidateKind::Chinese | CandidateKind::Sentence | CandidateKind::Generated
-        ) && candidate.aux_code.is_none()
+        if matches!(candidate.kind, CandidateKind::Chinese | CandidateKind::Sentence)
+            && candidate.aux_code.is_none()
         {
             candidate.aux_code = scheme.hint_code(&candidate.text);
         }

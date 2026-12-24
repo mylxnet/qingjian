@@ -192,11 +192,8 @@ fn page_children(
         PageId::Shortcuts => pages::shortcuts::shortcuts(ui, page)?,
         PageId::Phrases => pages::phrases::phrases(ui, page)?,
         PageId::Dictionaries => pages::dictionaries::dictionaries(ui, page)?,
-        PageId::Cloud => pages::cloud::cloud(ui, page)?,
-        PageId::Stats => pages::stats::stats(ui, page)?,
         PageId::Vocabulary => pages::vocabulary::vocabulary(ui, page)?,
         PageId::Advanced => pages::advanced::advanced(ui, page)?,
-        PageId::Experimental => pages::experimental::experimental(ui, page)?,
         PageId::About => pages::about::about(ui, page)?,
     })
 }

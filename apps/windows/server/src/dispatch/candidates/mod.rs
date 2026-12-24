@@ -44,7 +44,7 @@ impl Router {
     pub(super) fn input_mode(&self) -> Mode {
         Mode {
             english: self.english,
-            input: input_indicator(self.english, self.vietnamese_mode).to_owned(),
+            input: input_indicator(self.english).to_owned(),
             traditional: self.config.traditional,
             full_width: self.full_width_for(self.english),
             scheme: self.scheme_name(),
@@ -52,7 +52,7 @@ impl Router {
         }
     }
 
-    /// 显示面上汉字的地区字形，跟简繁输出走（英文、越南语也是：画的汉字只有状态字与中文译文）。
+    /// 显示面上汉字的地区字形，跟简繁输出走（英文也是：画的汉字只有状态字与中文译文）。
     pub(super) fn glyph_locale(&self) -> String {
         TypedText::Chinese(self.engine.traditional())
             .glyph_locale()

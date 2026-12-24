@@ -74,7 +74,7 @@ fn readings_that_do_not_fit_the_input_are_not_shown() {
     let query = engine.query().unwrap();
     let other = Candidate {
         text: "刚好".into(),
-        kind: CandidateKind::Cloud,
+        kind: CandidateKind::Chinese,
         syllables: vec!["gang".into(), "hao".into()],
         reading: None,
         translation: None,

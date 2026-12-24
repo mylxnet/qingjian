@@ -22,8 +22,12 @@ use qingjian_translate::LevelTable;
 
 use crate::encounter_log::{self, ENCOUNTER_LOG_FILE, LoggedEncounter};
 use crate::error::LearningError;
-use crate::usage_stats::figures::recent_start;
 use file::Key;
+
+/// 「近 7 天」（含今天）的头一天。
+fn recent_start(today: Date) -> Date {
+    today.saturating_sub(jiff::Span::new().days(6))
+}
 
 /// 文件坏了按行跳过，读不了就只在内存里记（记一次警告），输入不受影响。
 #[derive(Debug, Default)]

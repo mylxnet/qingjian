@@ -8,7 +8,7 @@ use std::thread::JoinHandle;
 use super::finished::Finished;
 use super::job::Job;
 use super::{ChoiceModel, ChoiceRequest, ComposeRequest};
-use crate::engine::rescoring::WakeSlot;
+use crate::engine::wake::WakeSlot;
 
 /// 选词模型的后台线程：一页候选要算几十毫秒，不能放在按键回调里。排队时打分与出字各只算最新的一条。
 pub(crate) struct ChoiceWorker {

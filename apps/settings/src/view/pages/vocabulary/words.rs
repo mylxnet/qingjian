@@ -14,7 +14,7 @@ use qingjian_learning::VocabularyEntry;
 use super::parts::{pager, row, tag, text, wrapped_text};
 use crate::i18n::{tr, tr_args};
 use crate::message::{FieldId, Message};
-use crate::stats::group_digits;
+use crate::numbers::group_digits;
 use crate::view::Page;
 use crate::vocabulary::{Filter, PAGE_SIZE, Sort, Vocabulary};
 

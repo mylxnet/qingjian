@@ -14,7 +14,6 @@ pub enum Glyph {
     Phrases,
     Dictionary,
     Cloud,
-    Stats,
     Vocabulary,
     Advanced,
     Experimental,
@@ -134,12 +133,6 @@ impl Icon for Glyph {
                     ],
                 );
                 pen.line(&[(11.75, 12.75), (4.5, 12.75)]);
-            }
-            // 三根柱
-            Glyph::Stats => {
-                pen.line(&[(3.5, 13.0), (3.5, 9.0)]);
-                pen.line(&[(8.0, 13.0), (8.0, 3.5)]);
-                pen.line(&[(12.5, 13.0), (12.5, 6.5)]);
             }
             // 卡片上一个 A，右边两行释义
             Glyph::Vocabulary => {

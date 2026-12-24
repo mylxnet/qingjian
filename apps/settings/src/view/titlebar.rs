@@ -344,20 +344,8 @@ mod tests {
     }
 
     #[test]
-    fn titlebar_settings_label_matches_prototype_for_all_locales() {
+    fn titlebar_settings_label_is_simplified_chinese_only() {
         let variants = CATALOG.variants("common.settings");
-        for expected in [
-            "设置",
-            "設定",
-            "Settings",
-            "Configuración",
-            "Cài đặt",
-            "Einstellungen",
-        ] {
-            assert!(
-                variants.contains(&expected),
-                "missing localized titlebar label: {expected}"
-            );
-        }
+        assert_eq!(variants, vec!["设置"]);
     }
 }

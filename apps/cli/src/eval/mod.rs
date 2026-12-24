@@ -8,8 +8,6 @@
 
 pub mod coverage;
 mod extract;
-pub mod generate;
-pub mod p2c;
 mod pair;
 mod report;
 mod transcribe;
@@ -21,8 +19,6 @@ use std::time::Instant;
 
 use qingjian_core::Engine;
 use qingjian_core::nine_key::Keypad;
-
-use crate::zhiyi::Reranker;
 
 pub use report::Report;
 
@@ -36,7 +32,6 @@ pub fn run(
     save: Option<&Path>,
     show_misses: usize,
     details: Option<&Path>,
-    mut reranker: Option<&mut Reranker>,
 ) -> Result<Report, EvalError> {
     // 码表覆盖率与句子集无关，装了码表就先算（词库按词频两段口径）
     let mut report = Report {
@@ -70,13 +65,7 @@ pub fn run(
         })
         .transpose()?;
     for (index, pair) in pairs.iter().enumerate() {
-        let row = evaluate(
-            engine,
-            pair,
-            &mut report,
-            show_misses,
-            reranker.as_deref_mut(),
-        );
+        let row = evaluate(engine, pair, &mut report, show_misses);
         if let Some(writer) = &mut writer {
             writeln!(writer, "{row}").map_err(|source| EvalError::Write {
                 path: details.expect("writer has path").to_owned(),
@@ -151,7 +140,6 @@ fn evaluate(
     pair: &Pair,
     report: &mut Report,
     show_misses: usize,
-    reranker: Option<&mut Reranker>,
 ) -> serde_json::Value {
     report.total += 1;
     engine.clear();
@@ -177,11 +165,7 @@ fn evaluate(
         }
     };
     // 异步重打分：像壳一样停顿后请求、等结果、再查一次；等的时间也算进查询耗时
-    let mut query = crate::rescoring::settled(engine, query);
-    if let Some(reranker) = reranker {
-        reranker.set_context(&pair.context);
-        reranker.rerank(engine, &mut query, &pair.pinyin);
-    }
+    let query = crate::rescoring::settled(engine, query);
     let elapsed = started.elapsed();
     report.query_time += elapsed;
     report.slowest_query = report.slowest_query.max(elapsed);
@@ -267,9 +251,6 @@ pub enum EvalError {
         #[source]
         source: std::io::Error,
     },
-
-    #[error("P2C generation failed: {0}")]
-    Generate(#[from] qingjian_neural::NeuralError),
 }
 
 /// 冻结集里的全拼转成九宫格 / 十四键的码，分隔符等非字母字符跳过。

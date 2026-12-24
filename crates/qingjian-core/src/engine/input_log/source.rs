@@ -9,9 +9,6 @@ pub enum InputSource {
     /// 词库里的词（含用户词）。
     Word,
 
-    /// 云端词。
-    Cloud,
-
     /// 本地整句转换。
     Sentence,
 
@@ -33,12 +30,6 @@ pub enum InputSource {
     /// 上屏的是候选的译词（修饰键 + 数字）。
     Translation,
 
-    /// Tab 接受的云端整句补全。
-    CloudSentence,
-
-    /// 语音识别出的一段文字（见 [`crate::Engine::commit_voice`]）。
-    Voice,
-
     /// 上屏后点的联想词（见 [`crate::Engine::commit_follow_up`]）。
     FollowUp,
 }
@@ -48,9 +39,7 @@ impl From<CandidateKind> for InputSource {
         match kind {
             // 形码的词也是词库里的词，输入日志的来源不另分（方案记在别的字段）
             CandidateKind::Chinese | CandidateKind::Code => Self::Word,
-            CandidateKind::Cloud => Self::Cloud,
-            // 模型直接生成的也是整句，回放时与词图出的整句同一类看
-            CandidateKind::Sentence | CandidateKind::Generated => Self::Sentence,
+            CandidateKind::Sentence => Self::Sentence,
             CandidateKind::English => Self::English,
             CandidateKind::Shortcut => Self::Shortcut,
             CandidateKind::Custom(_) => Self::Custom,

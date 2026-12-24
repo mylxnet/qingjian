@@ -1,7 +1,7 @@
 //! 协议分派：把 DLL 发来的 [`ClientMessage`] 交给 Engine，产出回给 DLL 的 [`ServerMessage`]。
 //! 消息分派在 `message`，会话在 `session`，组句展示状态在 `composed`，按键在 `key`，
-//! 候选窗口输出在 `candidates`，状态条在 `status`，翻译选中文字在 `translate`，配置热加载在 `reload`，
-//! 本地整句模型在 `rescore`，形码码表在 `code`，符号面板在 `panel`。
+//! 候选窗口输出在 `candidates`，状态条在 `status`，配置热加载在 `reload`，
+//! 形码码表在 `code`，符号面板在 `panel`。
 
 mod candidates;
 pub mod clipboard_source;
@@ -13,25 +13,23 @@ mod message;
 mod mode;
 mod panel;
 mod reload;
-mod rescore;
 mod schemes;
 mod session;
 mod status;
 mod trace;
-mod translate;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use qingjian_core::candidate::arrows::Focus;
-use qingjian_core::{Engine, Grid, TelexComposer};
+use qingjian_core::{Engine, Grid};
 use qingjian_platform::logs::CompositionTrace;
 use qingjian_platform::protocol::{
     CaretEdit, ClientMessage, Frame, IndicatorState, InputSettings, ScreenRect, ServerMessage,
     SessionId,
 };
-use qingjian_platform::{LocalModelConfig, LogLevel, SchemeSlot};
+use qingjian_platform::{LogLevel, SchemeSlot};
 use qingjian_render::Mode;
 
 pub use self::candidates::{
@@ -44,13 +42,10 @@ pub use self::key_hint::{KeyHintContent, KeyHintView};
 use self::panel::PanelGrid;
 pub use self::panel::{PanelCell, PanelFrame, PanelMouse};
 use self::reload::ConfigReload;
-pub use self::reload::{DataDirs, attach_cloud};
-pub use self::rescore::{ModelDirs, find_model};
-use self::rescore::{ModelLoader, RescoreState};
+pub use self::reload::DataDirs;
 pub use self::schemes::find_bundled_schemes;
 use self::session::SessionInfo;
 pub use self::status::{IndicatorMenu, NoopStatusSink, StatusEvent, StatusSink, StatusView};
-use self::translate::Translation;
 
 /// 学习数据落盘间隔（与 macOS 壳一致）；Server 没有定时器，借消息节拍看时间。
 const LEARNING_FLUSH_INTERVAL: Duration = Duration::from_secs(60);
@@ -60,7 +55,7 @@ pub struct Router {
     /// 输入内核，进程内唯一。
     engine: Engine,
 
-    /// 每页候选数 / 云端槽位 / 排布 / 外观 / 翻页键等。
+    /// 每页候选数 / 排布 / 外观 / 翻页键等。
     config: RouterConfig,
 
     /// 活跃会话及各自的宿主应用。
@@ -72,33 +67,14 @@ pub struct Router {
     /// 当前组句的展示状态；没在组句时为 `None`。
     composed: Option<Composed>,
 
-    /// 「翻译选中文字」进行态；与 `composed` 互斥。
-    translation: Option<Translation>,
-
-    /// 已发出、等 DLL 回选区的请求号；对不上的 `Selection` 丢弃。
-    pending_selection: Option<u64>,
-
     /// 鼠标点候选窗口上屏、还没交给 DLL 的文本（哪个会话的）：下一拍轮询或下一个键带走。
     clicked: Option<(SessionId, String)>,
-
-    /// 「翻译选中文字」请求号计数器。
-    selection_seq: u64,
 
     /// 这一键要 DLL 对文档做的成对符号编辑（#928），随这次 `KeyResult` 带走。
     pending_caret: Option<CaretEdit>,
 
-    /// 整句补全（preedit 右侧、Tab 上屏）；缓冲变化时清空。
-    sentence: Option<String>,
-
     /// 删候选后的屏幕提示，随下一帧下发、下一次按键清。
     notice: Option<String>,
-
-    /// 用户从菜单发起、正在等待的模型译文生成；第三项是独立输入法指定的目标语言，中文候选为 `None`。
-    candidate_translation: Option<(
-        u64,
-        qingjian_core::Candidate,
-        Option<qingjian_core::Language>,
-    )>,
 
     /// 当前高亮候选在布局里的下标（跨页）。
     highlight: usize,
@@ -127,23 +103,11 @@ pub struct Router {
     /// 当前中英模式（`true` 英文）；按应用记忆时是 `mode_session` 对应的那份。
     english: bool,
 
-    /// 当前是否为越南语第三输入法。
-    vietnamese_mode: bool,
-
-    /// 越南语 Simple Telex 当前词。
-    vietnamese: TelexComposer,
-
-    /// 越南语输入候选词表。
-    vietnamese_words: Option<qingjian_dictionary::WordList>,
-
-    /// 越南语候选的中文释义：个人模型译词优先，随包反向词库兜底。
-    vietnamese_glossary: Option<qingjian_translate::LayeredTranslator>,
-
     /// 最近同步中英状态的会话，与持有组句的 `focused` 分开，切模式不抢走待上屏的组句。
     mode_session: Option<SessionId>,
 
     /// 应用 exe 名（小写）到中英状态；会话断开仍保留，Server 重启后清空。
-    app_modes: HashMap<String, (bool, bool)>,
+    app_modes: HashMap<String, bool>,
 
     /// 当前输入法是不是青简：有 DLL 来取模式就是，切成别的输入法或前台切到无青简窗口后收起。状态条只在这时显示。
     ime_active: bool,
@@ -152,7 +116,7 @@ pub struct Router {
     /// 与 UI 线程共享，用来在切窗宽限期后无竞态地确认新前台是否还在用青简。
     ime_activity_seq: u64,
 
-    /// 聚焦会话最近报来的光标矩形；云联想异步到达时按它原地重摆候选窗口。
+    /// 聚焦会话最近报来的光标矩形。
     last_rect: Option<ScreenRect>,
 
     /// 上次真正显示的帧与位置：没变就不重画（组字期间的空转 Poll 很多）。
@@ -164,30 +128,11 @@ pub struct Router {
     /// 上次显示的面板与光标矩形，没变就不重画；面板没在显示时为 `None`。
     last_panel: Option<(PanelFrame, Option<ScreenRect>)>,
 
-    /// 去哪找本地模型。
-    model_dirs: ModelDirs,
-
     /// 随包的方案目录（启动时找好的，见 [`schemes::find_bundled_schemes`]）；没有为 `None`。
     bundled_schemes: Option<PathBuf>,
 
     /// 装着的形码方案（名字给状态条与主题显示），配置没动它时不重读码表。
     scheme_slot: SchemeSlot,
-
-    /// 进行中的模型加载；加载完接到 Engine 上就清掉。
-    model_loader: Option<ModelLoader>,
-
-    /// 上次套用的 `[model]`，变了才重载 / 卸载。
-    applied_model: LocalModelConfig,
-
-    /// 当前启用模型的目录文件快照：原地更新或补齐模型文件时自动热重载。
-    applied_model_stamp: qingjian_platform::ModelFilesStamp,
-
-    /// DLL 报来的聚焦会话光标前文：云联想按它带 `before` 上下文。TSF 只读光标前文，
-    /// `after` 恒为空；组句结束 / 焦点切换即作废（新的组句 DLL 会再送）。
-    surrounding_before: String,
-
-    /// 重排的防抖 / 轮询进行态。
-    rescore: RescoreState,
 
     /// 键位提示「卡住时显示」的进行态。
     key_hint: KeyHintState,
@@ -209,14 +154,9 @@ impl Router {
             sessions: HashMap::new(),
             focused: None,
             composed: None,
-            translation: None,
-            pending_selection: None,
             clicked: None,
-            selection_seq: 0,
             pending_caret: None,
-            sentence: None,
             notice: None,
-            candidate_translation: None,
             highlight: 0,
             grid: None,
             focus: Focus::default(),
@@ -226,10 +166,6 @@ impl Router {
             candidates: Box::new(NoopSink),
             status: Box::new(NoopStatusSink),
             english,
-            vietnamese_mode: false,
-            vietnamese: TelexComposer::default(),
-            vietnamese_words: None,
-            vietnamese_glossary: None,
             mode_session: None,
             app_modes: HashMap::new(),
             ime_active: false,
@@ -239,14 +175,8 @@ impl Router {
             panel: None,
             last_panel: None,
             trace: None,
-            model_dirs: ModelDirs::default(),
             bundled_schemes: None,
             scheme_slot: SchemeSlot::default(),
-            model_loader: None,
-            applied_model: LocalModelConfig::default(),
-            applied_model_stamp: Vec::new(),
-            surrounding_before: String::new(),
-            rescore: RescoreState::default(),
             key_hint: KeyHintState::default(),
         }
     }
@@ -262,13 +192,10 @@ impl Router {
             toggle_punctuation: self.config.toggle_punctuation,
             switch_mode: self.config.switch_mode,
             english_mode: self.config.english_mode,
-            double_shift_input: self.config.double_shift_input,
             shift_letter_compose: self.config.shift_letter_compose,
             restore_mode: self.config.default_english || self.config.remember_mode_per_app,
             toggle_traditional: self.config.toggle_traditional,
             english_candidates: self.config.english_candidates_in(app),
-            predict: (self.config.cloud_enabled && self.engine.prediction_enabled())
-                .then_some(self.config.predict),
             pronounce: self.config.pronounce,
             show_english_pronunciation: self.config.show_english_pronunciation,
             single_chars: self.config.single_chars,
@@ -300,17 +227,6 @@ impl Router {
         self.candidates = sink;
     }
 
-    pub fn set_vietnamese_words(&mut self, words: Option<qingjian_dictionary::WordList>) {
-        self.vietnamese_words = words;
-    }
-
-    pub fn set_vietnamese_glossary(
-        &mut self,
-        glossary: Option<qingjian_translate::LayeredTranslator>,
-    ) {
-        self.vietnamese_glossary = glossary;
-    }
-
     /// 直接碰 Engine：测试里改模式键这类启动时才设的开关。
     pub fn engine_mut(&mut self) -> &mut Engine {
         &mut self.engine
@@ -332,5 +248,26 @@ impl Router {
     pub fn flush_learning(&mut self) {
         self.engine.flush_learning();
         self.last_flush = Instant::now();
+    }
+
+    /// 工人循环的定时节拍：查配置热加载，键位提示停顿到点就重画一帧。
+    pub fn tick(&mut self) {
+        self.poll_config_reload();
+        if self.engine.composition().is_empty() {
+            return;
+        }
+        if self.key_hint.hesitated() {
+            let shown = self.self_drawn_frame();
+            self.reconcile_candidates(&shown);
+        }
+    }
+
+    /// 下一次 `tick` 该在多久之后：看配置热加载的一秒，或键位提示停顿到点，取更近的。
+    pub fn next_tick(&self) -> Duration {
+        let mut next = reload::CONFIG_POLL_INTERVAL;
+        if let Some(deadline) = self.key_hint.next_deadline() {
+            next = next.min(deadline);
+        }
+        next
     }
 }
